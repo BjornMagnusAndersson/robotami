@@ -13,7 +13,7 @@
    sent in share codes: NEVER rename one.
 
    PERSONALITIES is data, read by the game's pictures and sounds and
-   later by the fights (FIGHTS.md §3.6):
+   by the fights (FIGHTS.md §3.6; src/arena/bout.js, src/scenes/fight.js):
      voice     its beep: a SOUNDS recipe (src/core/sound.js) and the
                pitch it says things at
      eyes      its resting face (src/gfx/character.js): lid = how open
@@ -32,8 +32,10 @@
      entrance  its pose as it comes into the ring, taunt its show-off
                and victory its little dance (a block program,
                src/logic/run.js) – for the fights' show
-     title     the flavour of its ring title (a key of
-               T.personalities.titles)
+     swig      how it drinks its oil in the ring's corner (a move of
+               MOVES with the can's times: src/scenes/swig.js)
+     title     the flavour of its name in the ring (a key of
+               T.personalities.titles: "Kubbur hinn Stórkostlegi")
      lean      the fight brain's small lean: tactic id → a factor near
                1 (never a stat to optimise: flavour – FIGHTS §3.6), and
                how often it shows off (showy, 0–1)
@@ -52,7 +54,7 @@ const wait = beats => ({ b: 'wait', beats });                   // stand still
 /**
  * @typedef {{ voice: { sound: string, pitch: number }, eyes: { lid: number, smile: number, tilt: number, look: [number, number] },
  *   idle: { move: string, wait: number, every: number }, answer: string, bow: { move: string, nod: number },
- *   entrance: string, taunt: string, victory: Block[], title: string, lean: { like: Record<string, number>, showy: number } }} Personality
+ *   entrance: string, taunt: string, swig: string, victory: Block[], title: string, lean: { like: Record<string, number>, showy: number } }} Personality
  */
 
 /** @type {Record<string, Personality>} */
@@ -64,7 +66,7 @@ export const PERSONALITIES = {
     idle: { move: 'bounce', wait: 4, every: 7 },
     answer: 'hop',
     bow: { move: 'bob', nod: 1 },
-    entrance: 'hop', taunt: 'bounce',
+    entrance: 'hop', taunt: 'bounce', swig: 'gulp',
     victory: [note('C5'), note('E5'), note('G5'), turn('left', 'half'), note('C6'), turn('right', 'half')],
     title: 'cheerful',
     lean: { like: { push: 1.1, flank: 1.1 }, showy: 0.7 },
@@ -76,7 +78,7 @@ export const PERSONALITIES = {
     idle: { move: 'peek', wait: 4, every: 8 },
     answer: 'hide',
     bow: { move: 'dip', nod: 0.6 },
-    entrance: 'peek', taunt: 'hide',
+    entrance: 'peek', taunt: 'hide', swig: 'sneak',
     victory: [note('E5'), turn('left', 'quarter'), wait(1), note('G5'), turn('right', 'quarter')],
     title: 'shy',
     lean: { like: { guard: 1.2, centre: 1.1, push: 0.9 }, showy: 0.2 },
@@ -88,7 +90,7 @@ export const PERSONALITIES = {
     idle: { move: 'flex', wait: 4, every: 8 },
     answer: 'spin',
     bow: { move: 'sweep', nod: 1.3 },
-    entrance: 'spin', taunt: 'flex',
+    entrance: 'spin', taunt: 'flex', swig: 'chug',
     victory: [note('G5'), turn('left', 'full'), note('C6'), arm('down'), note('G5'), arm('up'), note('C6')],
     title: 'showoff',
     lean: { like: { spin: 1.15, dash: 1.15, guard: 0.9 }, showy: 1 },
@@ -100,7 +102,7 @@ export const PERSONALITIES = {
     idle: { move: 'doze', wait: 6, every: 0 },
     answer: 'yawn',
     bow: { move: 'droop', nod: 0.8 },
-    entrance: 'yawn', taunt: 'doze',
+    entrance: 'yawn', taunt: 'doze', swig: 'sip',
     victory: [note('G4'), wait(1), note('C5'), arm('down'), wait(2), arm('up')],
     title: 'sleepy',
     lean: { like: { centre: 1.15, bait: 1.1, dash: 0.9 }, showy: 0.3 },

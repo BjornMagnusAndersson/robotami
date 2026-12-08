@@ -151,10 +151,13 @@ export function makeWorld() {
       return () => before.delete(fn);
     },
 
-    /** Move the world forward by one fixed step (after everything that signed up with beforeStep). */
-    step() {
+    /**
+     * Move the world forward by one fixed step (after everything that signed up with beforeStep). events: a Rapier
+     * EventQueue to collect what happened in it (the ring's hits: src/arena/bout.js), or nothing.
+     */
+    step(events = undefined) {
       for (const fn of before) fn();
-      world.step();
+      world.step(events);
     },
 
     /** True when a body has gone wild: broken numbers (NaN, infinity) or flown far away. The caller resets it (RA-F02). */

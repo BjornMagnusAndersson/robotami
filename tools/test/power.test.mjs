@@ -45,8 +45,8 @@ function run(power, steps, busy = []) {
 const AA = PARTS.get('power-aa');
 
 test('capacity: within it everything works fully; over it everything on that source sags; nothing asked, nothing sags', () => {
-  // a battery box (5) feeding a 4-wheeler (3) and two flippers (2 + 2)
-  const power = createPower(robotOf(['power-aa'], ['chassis-car4', 'flipper', 'flipper'], [[1, 2], [1, 3], [1, 4]]));
+  // a battery box (5) feeding a 4-wheeler (3) and two 3-wheelers' motors (2 + 2)
+  const power = createPower(robotOf(['power-aa'], ['chassis-car4', 'chassis-car3', 'chassis-car3'], [[1, 2], [1, 3], [1, 4]]));
   assert.deepEqual([...power.gains.values()], [1, 1, 1], 'standing still: ready');
   run(power, 5, [2, 3]);
   assert.equal(power.sources[0].load, 5, '3 + 2 = 5: all it can give');
@@ -204,12 +204,12 @@ test('in physics: weak power slows a servo but never cuts its force (D-104) – 
 });
 
 test('two sources: a part on both asks each for half and takes the stronger strength; a second battery ends the sag', () => {
-  const one = createPower(robotOf(['power-aa'], ['chassis-car3', 'flipper', 'flipper'], [[1, 2], [1, 3], [1, 4]]));
+  const one = createPower(robotOf(['power-aa'], ['chassis-car3', 'chassis-car3', 'chassis-car3'], [[1, 2], [1, 3], [1, 4]]));
   run(one, 60, [2, 3, 4]);
   assert.ok(Math.abs(one.gains.get(2) - (5 / 6) ** POWER.sag) < 1e-9, '2 + 2 + 2 = 6 on one box: sag');
-  const two = createPower(robotOf(['power-aa', 'power-aa'], ['chassis-car3', 'flipper', 'flipper'], [[1, 3], [2, 4], [2, 5]]));
+  const two = createPower(robotOf(['power-aa', 'power-aa'], ['chassis-car3', 'chassis-car3', 'chassis-car3'], [[1, 3], [2, 4], [2, 5]]));
   run(two, 60, [3, 4, 5]);
-  assert.deepEqual([...two.gains.values()], [1, 1, 1], 'the flippers on their own box: no sag');
+  assert.deepEqual([...two.gains.values()], [1, 1, 1], 'the second and third on their own box: no sag');
   assert.deepEqual(two.sources.map(s => s.load), [2, 4]);
   const shared = createPower(robotOf(['power-aa', 'power-pack'], ['servo-strong'], [[1, 3], [2, 3]]));
   run(shared, 10, [3]);
@@ -427,14 +427,17 @@ test('the solar car crawls for ever in the light: slowly, never stopping (lesson
   assert.ok(crawl > 0.3 * full && crawl < 0.75 * full, 'a slow, steady crawl');
 });
 
-test('the starter robot and every example robot work on their own source: no sag, no fuse, no weak part – also with everything held at once', async () => {
+test('the starter robot and every example robot work on their own source: no sag, no fuse, no weak part but a flipper – also with everything held at once', async () => {
   for (const [name, make] of Object.entries({ starter: starterRobot, ...BUILDS })) {
-    const r = await rig(make()), states = new Set();
+    const r = await rig(make()), states = new Set(), weak = new Set();
+    const ids = new Map(r.built.parts.map(p => [p.n, p.def.id]));
     /** Hold the arm and claw buttons (down and open, then up and closed) while it drives, and note every part's state. */
     const hold = place => () => {
       for (const j of r.limbs.joints.arm.slice(0, 1)) r.limbs.reach('arm', place, j.key);
       r.limbs.reach('claw', place);
-      for (const u of r.power.users) states.add(u.state);
+      for (const u of r.power.users) {
+        if (u.state === 'weak') weak.add(ids.get(u.n)); else states.add(u.state);
+      }
     };
     r.boost(true);                                         // (the boost button too, for the robots with a booster)
     r.drive(2, 1, hold(Infinity));
@@ -443,6 +446,8 @@ test('the starter robot and every example robot work on their own source: no sag
     assert.deepEqual(r.kinds, [], name);
     const { users } = r.power;                             // (the free-wheel cart has none: it uses no power at all)
     assert.deepEqual([...states].sort(), !users.length ? [] : users.some(u => u.state === 'off') ? ['off', 'ok'] : ['ok'], name);
+    // (the flipper wants ⚡2, D-115: on a battery box it snaps at half speed – on purpose, its upgrade is a Hleðslupakki)
+    assert.ok([...weak].every(id => id === 'flipper'), `${name}: only a flipper is weak (${[...weak]})`);
     assert.ok(r.power.sources.every(s => s.left > 0.9 * s.full), `${name}: four seconds of play use little energy`);
   }
 });

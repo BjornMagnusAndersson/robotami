@@ -10,7 +10,8 @@
    1366×1024 at 2 screen pixels per CSS pixel, Safari 16's gaps – so the 'floor' tier – but a processor at full speed); --fps shows the live speed display; --tier=ultra (high, medium, low) holds that
    quality tier (a new device starts at medium otherwise); --start presses "Byrja" (and skips the
    opening show with a tap); --show presses "Byrja" and lets the opening show play (--wait=2500 is the middle of it;
-   --calm turns reduced motion on for the page); --hall presses "Byrja" and then "Prófa" (the test hall); --hold=key:ms,key:ms… then holds drive buttons one after
+   --calm turns reduced motion on for the page); --hall presses "Byrja" and then "Prófa" (the test hall); --ring presses
+   "Byrja" and then "Bardagi" (the ring: the entrance, about 6 s, then 3 s of countdown and the bout – --wait=ms picks the moment); --foe=flippi:8 puts that opponent in the ring and makes 8 the next bout's seed; --belts=kubbur,flippi gives his robot those belts (src/arena/belts.js; /kubbur after it the next robot's); --hold=key:ms,key:ms… then holds drive buttons one after
    the other (keys: up down left right armUp armDown open close boost); --unplug=i taps plug ring i (before the holds);
    --dance=ms taps the dance button (after the holds) and lets the robot dance that long;
    --drag=dx,dy orbits the camera by dragging that many pixels;
@@ -43,7 +44,9 @@
    --mood=showoff gives the robot on the pad (the starter robot, or --robot's) that personality (cheerful, shy, showoff,
   sleepy: D-149) – its face, and its idle move about 4 s after the last touch (Syfjaður dozes off after 6 s); --move=ms
   waits (after --wait) for a robot to begin a move by itself (an idle move, an answer, a bow) and takes the picture that
-  many ms into it (--mood=showoff --start --wait=0 --move=600: mid-swagger);
+  many ms into it (--mood=showoff --start --wait=0 --move=600: mid-swagger); --swig=ms (with --ring) waits for his robot's
+  swig of oil (at the end of the entrance) and takes the picture that many ms into it (--ring --wait=0 --swig=1400);
+  --swig=ms:n the n-th swig (2: in the first corner break);
   --robots=N fills the garage with N robots first (new robots on every base and copies of the starter robot, each in
    its own colours and with a name); --garage presses "Byrja" and opens the garage ("Bílskúr"), and waits until every
    card has its picture.
@@ -97,7 +100,7 @@ try {
   const page = await newPage(chrome.browser, { ...(flag('old') && { ...OLD_IPAD, cpu: 1 }), ...(flag('loading') && { cpu: 5 }), width, height, date: arg('date') });
   const query = [flag('webgl') && 'webgl', flag('fps') && 'fps', arg('tier') && `tier=${arg('tier')}`].filter(Boolean).join('&');
   if (flag('calm')) await page.emulateMedia({ reducedMotion: 'reduce' });
-  if (arg('robots') || arg('robot') || arg('gear') || arg('mood') || arg('waiting') || arg('wish') || arg('learned') || arg('program') || arg('shelf') || arg('egg') || arg('bands')) {   // the save is written from another page of the site, before the game opens
+  if (arg('robots') || arg('robot') || arg('gear') || arg('mood') || arg('waiting') || arg('wish') || arg('learned') || arg('program') || arg('shelf') || arg('egg') || arg('bands') || arg('foe') || arg('belts')) {   // the save is written from another page of the site, before the game opens
     await page.goto(chrome.url + 'manifest.webmanifest');
     const one = arg('robot')?.startsWith('fuzz:') ? randomRobot(arg('robot').slice(5)).data : (BUILDS[arg('robot')] ?? POWER_BUILDS[arg('robot')])?.();
     const robots = (arg('robot') || arg('gear') || arg('mood') ? [{ ...(one ?? starterRobot()), id: 'r000', name: 'Prufa' }] : arg('robots') ? garageOf(Number(arg('robots'))) : [])
@@ -107,6 +110,8 @@ try {
     const state = { ...freshState(), robots, ...(arg('waiting') && { gifts: { opened: GIFTS.map(g => g.id).filter(id => !waiting.includes(id)) } }) };
     if (arg('program')) state.lab.programs[arg('robot') ? 'r000' : 'starter'] = arg('program') === 'square' ? squareRow() : arg('program') === 'dash' ? dashRow() : sampleRow(Number(arg('program')));
     if (arg('shelf')) state.lab.shelf = sampleShelf(Number(arg('shelf')));
+    if (arg('foe')) { const [foe, bouts = '0'] = arg('foe').split(':'); state.fights = { ...state.fights, bouts: Number(bouts), foe }; }
+    if (arg('belts')) state.fights.belts = Object.fromEntries(arg('belts').split('/').map((list, i) => [robots[i]?.id ?? 'starter', list.split(',')]));
     if (arg('bands')) state.learning.bands = Object.fromEntries(arg('bands').split(',').map(p => p.split(':')).map(([area, band]) => [area, Number(band)]));
     if (arg('egg')) state.egg.found = arg('egg') === 'all' ? LETTERS.map(l => l.id) : arg('egg').split(',');
     for (const id of arg('learned', '').split(',').filter(Boolean)) {
@@ -137,7 +142,7 @@ try {
     await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);   // (a finger: --old is a touch screen)
     await page.waitForFunction(() => document.getElementById('toy').dataset.pokes);   // the busy page answers within a second or so
   }
-  if (flag('start') || flag('hall') || flag('show') || flag('wires') || flag('garage') || flag('lab')) await start(page, flag('show'));
+  if (flag('start') || flag('hall') || flag('ring') || flag('show') || flag('wires') || flag('garage') || flag('lab')) await start(page, flag('show'));
   if (flag('garage')) {
     await page.click('#garageOpen');
     await page.waitForFunction(() => [...document.querySelectorAll('#garage .gr-card:not(.gr-unknown) img')].every(img => !img.hidden && img.complete), null, { timeout: 60000 }).catch(() => {});
@@ -149,6 +154,10 @@ try {
   if (flag('hall')) {
     await page.click('#test');
     await settled(page, 'hall');
+  }
+  if (flag('ring')) {
+    await page.click('#ringOpen');
+    await settled(page, 'ring');
   }
   if (flag('lab')) {
     await page.click('#labOpen');
@@ -182,6 +191,12 @@ try {
     if (flag('drop')) await page.mouse.up();
   }
   await page.waitForTimeout(Number(arg('wait', 4000)));
+  if (arg('swig')) {                                     // the ring: that many ms into his robot's n-th swig of oil
+    const [ms, n = '1'] = arg('swig').split(':'), swigging = on => page.waitForFunction(v => (document.getElementById('fight')?.dataset.swig ?? '') === v, on ? '1' : '', { timeout: 120000, polling: 16 });
+    for (let i = 1; i < Number(n); i++) await swigging(true).then(() => swigging(false));
+    await swigging(true).catch(() => console.log('no swig began'));
+    await page.waitForTimeout(Number(ms));
+  }
   if (arg('move')) {                                     // a robot moving by itself (its character): that many ms into the move
     await page.waitForFunction(() => document.body.dataset.move, null, { timeout: 30000, polling: 16 }).catch(() => console.log('no move began'));
     await page.waitForTimeout(Number(arg('move')));

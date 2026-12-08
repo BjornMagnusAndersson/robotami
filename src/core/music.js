@@ -223,7 +223,7 @@ export function placeMusic(name) {
   placeAgain();
 }
 
-/** A fanfare by key ('built', 'gift') over the place's music, which steps back meanwhile. */
+/** A fanfare by key ('built', 'gift', 'entrance', 'rival' …) over the place's music, which steps back meanwhile. */
 export function playFanfare(key) {
   if (!on) return;
   cut(fanfare);

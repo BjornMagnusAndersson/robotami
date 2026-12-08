@@ -163,6 +163,43 @@ export const T = {
     wishSolar: 'Geturðu keyrt á sólarorku?',          // CHECK  "can you drive on solar power?" (a solar cell its only power, three squares)
     wishCarry: 'Geturðu borið keilu þrjá reiti?',      // CHECK  "can you carry a pin three squares?"
     wishDone: 'Vá! Óskin mín rættist! Takk!',         // CHECK  "wow! my wish came true! thanks!" (today's wish done; also a tap on the star after)
+    fightHello: 'Vélmennið þitt berst sjálft. Horfðu á!', // CHECK  in the ring: "your robot fights by itself. Watch!"
+    fightWin: 'Vá! Þú vannst!',                     // CHECK  his robot won the bout: "wow! you won!"
+    fightLose: 'Flott tilraun! Prófum aftur!',      // CHECK  the other robot won: "nice try! let's try again!"
+    beltWon: 'Vá! Beltið er þitt!',                 // CHECK  the winner photo: his robot won a new belt – "wow! the belt is yours!"
+    almost: 'Sjáðu! Vel ýtt!',                      // CHECK  after a lost bout, the photo of his robot's best push: "look! well pushed!"
+    fightWhy: 'Breyttu vélmenninu og reyndu aftur!', // CHECK  a moment after a loss: "change the robot and try again!"
+    fightStuck: 'Vélmennið þitt kemst ekki úr stað.', // CHECK  his robot has no wheel with power: "your robot can't move"
+    fightTip: 'Ýttu hinu vélmenninu út úr hringnum!', // CHECK  asked in the ring: "push the other robot out of the ring!"
+    // his tip after a lost bout, chosen from what decided it (src/arena/tips.js TIPS; their icons are there)
+    tipLow: 'Þungur og lágur – erfitt að velta!',      // CHECK  flipped: "heavy and low – hard to tip!" (a Lóð low down)
+    tipArmour: 'Brynja að framan – þá rennur hann upp!', // CHECK  a flipper got under his front: "armour on the front – then it slides up!"
+    tipArms: 'Armur hjálpar þér að standa upp!',       // CHECK  lay on its back with no arm: "an arm helps you stand up!"
+    tipWeak: 'Of lítill kraftur! Prófaðu sterkari rafhlöðu.', // CHECK  his flipper snapped on too little power and tipped nothing: "too little power! try a stronger battery" (also said at once, D-119)
+    tipWires: 'Leggðu vírana innar!',                 // CHECK  a wire popped out or a part came off: "lay the wires further in!"
+    tipHeavy: 'Þungt vélmenni er erfitt að ýta!',     // CHECK  pushed out, the lighter robot: "a heavy robot is hard to push!"
+    tipWheels: 'Fleiri hjól ýta fastar!',             // CHECK  its motors ran hot shoving: "more wheels push harder!"
+    tipTry: 'Hvað með þetta?',                        // CHECK  three lost bouts in a row against a robot that came with something: "what about this?" (the icon is a part that does well against it)
+    // Hannes's shout from the corner in the break after a lost round (src/arena/tips.js CORNER): to the robot, about the next round
+    cornerFlipper: 'Passaðu þig á flipanum!',          // CHECK  flipped by the other's flipper: "watch out for the flipper!"
+    cornerUp: 'Vertu á hjólunum!',                    // CHECK  tipped over: "stay on your wheels!"
+    cornerSide: 'Ýttu frá hliðinni!',                 // CHECK  pushed out: "push from the side!"
+    cornerCharge: 'Bakkaðu og taktu sprett!',         // CHECK  lost on points: "back off and charge!"
+    cornerGo: 'Áfram! Þú getur þetta!',               // CHECK  anything else: "go on! you can do it!"
+    // Hannes the ring announcer's calls (src/arena/show.js)
+    annHello: 'Velkomin í hringinn!',                 // CHECK  the countdown starts: "welcome to the ring!"
+    annBang: 'Búmm! Þvílíkt högg!',                   // CHECK  a big crash: "boom! what a hit!"
+    annFlip: 'Þvílík velta!',                         // CHECK  a robot goes over: "what a flip!"
+    annUp: 'Hann stóð upp aftur!',                    // CHECK  … and gets up by itself: "it got up again!"
+    annClose: 'Úff! Rétt slapp!',                     // CHECK  hung over the edge and came back: "phew! just made it!"
+    annCrane: 'Kraninn kemur til hjálpar!',           // CHECK  the referee's crane lifts a robot that can't get up: "the crane comes to help!"
+    annBlue: 'Í bláa horninu…',                       // CHECK  the entrance: his robot drops into its corner: "in the blue corner…"
+    annRed: 'Og í rauða horninu…',                     // CHECK  … then the other robot into its own: "and in the red corner…"
+    annClinch: 'Fastir!',                             // CHECK  two robots locked together, pushing, going nowhere: "stuck!"
+    annPart: 'Skilja!',                               // CHECK  the referee parts two robots that cannot get free: "separate!"
+    roundWin: 'Vel gert!',                            // CHECK  his robot won a round of the fight (not the fight): "well done!"
+    // CHECK  the referee's count over a robot that went down (one a second, the crane's lamps flash): "one!" … "five!"
+    annCount1: 'Einn!', annCount2: 'Tveir!', annCount3: 'Þrír!', annCount4: 'Fjórir!', annCount5: 'Fimm!',
     // the letter hunt (src/ui/egg.js): a letter found, the last one, the name complete, the paint it gives; a tap on the holder; the hints
     eggFirst: 'Vá! Glóandi stafur! Fleiri eru faldir.', // CHECK  "wow! a glowing letter! more are hidden." (his first letter)
     eggFound: 'Enn einn stafur! Haltu áfram að leita!', // CHECK  "one more letter! keep looking!" (the 2nd to the 5th)
@@ -206,7 +243,7 @@ export const T = {
   },
 
   // the places' names, shown while the screen wipes from one to the other
-  placeNames: { shop: 'Vélaverkstæðið', hall: 'Prófunarsalurinn', lab: 'Tæknistofan', theatre: 'Leikhúsið' },   // CHECK
+  placeNames: { shop: 'Vélaverkstæðið', hall: 'Prófunarsalurinn', lab: 'Tæknistofan', theatre: 'Leikhúsið', ring: 'Hringurinn' },   // CHECK  (ring: "the ring")
   waking: 'Augnablik…',                             // CHECK  "one moment…" (on the wipe while the 3D is built again, e.g. after the iPad woke)
 
   // the workshop's button to the test hall, and the drive buttons there (labels for screen readers, short captions)
@@ -285,6 +322,44 @@ export const T = {
     add: { crate: 'Kassi', pin: 'Keila', ball: 'Bolti', cone: 'Umferðarkeila', ramp: 'Skábraut', wall: 'Veggur', bin: 'Karfa', ring: 'Hringur' }, // CHECK
     // his three courses (screen readers)
     courses: ['Braut 1', 'Braut 2', 'Braut 3'],     // CHECK  "course 1, 2, 3"
+  },
+  // the ring (src/scenes/fight.js, src/ui/fight.js): the workshop's button to it, the name plates, the big words
+  fight: {
+    open: 'Bardagi',                                // CHECK  the workshop's button to the ring: "fight"
+    foes: { kubbur: 'Kubbur', krabbi: 'Krabbi', flippi: 'Flippi' }, // CHECK  the other robots' names ("Kubbur": a little block, "Krabbi": a crab, "Flippi": a flipper)
+    // CHECK  Hannes at its entrance, when the other robot has brought something against what he built (src/arena/answers.js ADDS); {foe} = its name
+    brought: { brynja: '{foe} kom með brynju!', lod: '{foe} kom með lóð!', pack: '{foe} kom með stærri rafhlöðu!' },
+    // CHECK  what each robot's fight brain is doing (src/arena/tactics.js and the reflexes in src/arena/brain.js): for a name bubble over it
+    tactics: {
+      centre: 'Miðjan', push: 'Ýta', flank: 'Hringsóla', bait: 'Nautabaninn', guard: 'Verja', grab: 'Grípa og draga',
+      flip: 'Velta', spin: 'Snúðshögg', dash: 'Loftskellur',
+      edge: 'Brúnarvörn', right: 'Rétta sig', wriggle: 'Losna', rest: 'Hvíla', dizzy: 'Smá svimi', unstick: 'Losna', break: 'Aftur á bak', show: 'Sýna sig', hunt: 'Víraveiðar',
+    },
+    // CHECK  what happened to a robot in the fight (src/arena/effects.js EFFECTS): "a part came loose", "a wire popped out",
+    // "a little dizzy", "too hot", "wheels in the air", "upside down", "grabbed"
+    fx: { loose: 'Hluti losnaði!', unplug: 'Vír kipptist úr!', dizzy: 'Smá svimi!', hot: 'Of heitt!', lifted: 'Hjól á lofti!', flipped: 'Á hvolfi!', grabbed: 'Gripinn!' },
+    go: 'Af stað!',                                 // CHECK  after 3, 2, 1: "go!"
+    won: 'Sigur!',                                  // CHECK  his robot won: "victory!"
+    lost: 'Næstum!',                                // CHECK  the other robot won: "almost!"
+    how: { out: 'Út úr hringnum!', ko: 'Á hvolfi!', points: 'Nær miðjunni!' }, // CHECK  how it was decided: "out of the ring!", "upside down!", "nearer the middle!"
+    again: 'Aftur!',                                // CHECK  another bout: "again!"
+    round: ['', 'Lota 1!', 'Lota 2!', 'Lota 3!'],     // CHECK  the big words before each round of a fight (index = the round): "round 1!" …
+    rounds: 'Lotur',                                // CHECK  the three round lights at the top (for screen readers): "rounds"
+    rest: 'Hlé',                                    // CHECK  the short break between two rounds (for screen readers): "break"
+    wins: 'Sigrar',                                 // CHECK  his wins in the ring so far (the count by his name plate; screen readers)
+    // CHECK  ring titles (D-148): each robot of his gets one at its entrance, picked by its id (src/arena/titles.js) –
+    // "the steel fist", "the thunder wheel", "the screw king", "the gear troll", "the stainless giant", "the wheel hero",
+    // "the iron tough guy", "the lightning", "the machine lion", "the power cat", "the great spark", "the strong teddy"
+    titles: ['Stálhnefinn', 'Þrumuhjólið', 'Skrúfukóngurinn', 'Gírtröllið', 'Ryðfríi risinn', 'Hjólahetjan',
+      'Járnjaxlinn', 'Eldingin', 'Vélaljónið', 'Kraftakötturinn', 'Neistinn mikli', 'Bangsinn sterki'],
+    foeTitles: { kubbur: 'Kassinn ógurlegi', krabbi: 'Klípumeistarinn', flippi: 'Veltikóngurinn' }, // CHECK  "the terrible box", "the pinch master", "the flip king"
+    // CHECK  little bubbles over a robot in the ring: a taunt, a near ring-out, its victory cheer, its bow after losing
+    bubbles: { taunt: 'Haha!', close: 'Úff!', cheer: 'Jei!', bow: 'Takk!', feint: 'Hehe!', comeon: 'Komdu!', pop: 'Náði!' },   // (feint: it backs off, then charges and swerves; comeon: "come on!" – its rock before a charge; pop: "got it!" – it pulled out a plug)
+    pick: 'Veldu andstæðing',                       // CHECK  the row of opponents after a bout (for screen readers): "pick an opponent"
+    replay: 'Sjáðu aftur!',                         // CHECK  the best moment again in slow motion: on its frame, "see it again!"
+    skip: 'Áfram',                                  // CHECK  a tap anywhere goes on past the replay or the photo (for screen readers): "onwards"
+    belt: 'Meistarabelti!',                         // CHECK  the winner photo with a new belt (D-148): "champion's belt!"
+    belts: 'Belti',                                 // CHECK  a robot's belts by its name on the garage shelf (for screen readers): "belts"
   },
   // the garden's button in the test hall and its card (src/ui/garden.js)
   garden: {
@@ -529,7 +604,7 @@ export const T = {
       sleepy: 'Syfjaður',                           // CHECK  sleepy
     },
     titles: {
-      cheerful: 'hinn Glaði',                       // CHECK  "the Happy one" (a ring title's end, later: the fights)
+      cheerful: 'hinn Glaði',                       // CHECK  "the Happy one" (in the ring after a robot's name: "Kubbur hinn Stórkostlegi")
       shy: 'hinn Hógværi',                          // CHECK  "the Modest one"
       showoff: 'hinn Stórkostlegi',                 // CHECK  "the Magnificent"
       sleepy: 'hinn Svefnþungi',                    // CHECK  "the Heavy-sleeper"

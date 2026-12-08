@@ -138,6 +138,7 @@ type GameState = {
   learning: Learning;
   garden: { stars: number };
   wishes: WishDay;
+  fights: { bouts: number; won: number; foe: string; belts: Record<string, string[]>; adapt: Adapt };
   lab: { programs: Record<string, Block[]>; shelf: ProgramCard[]; bin: ProgramCard[] };
   egg: EggHunt;
   theatre: { seen: boolean };
@@ -311,6 +312,8 @@ type WishDay = { day: string; id: string; done: boolean; told: boolean; past: st
  * sessions since his last find or Hannes's last hint, and the letter Hannes hinted at last ('' none yet).
  */
 type EggHunt = { found: string[]; since: number; hinted: string };
+/** What the opponents have seen him win with (src/arena/answers.js): per opponent his last winning trick; his lost bouts in a row against an opponent that answered, with this robot (sig = its parts). */
+type Adapt = { seen: Record<string, string>; row: { foe: string; sig: string; lost: number } };
 
 /** What the test hall can see for sure that he did (src/sim/feats.js). */
 type Feats = ReturnType<typeof import('./sim/feats.js').createFeats>;
@@ -448,13 +451,17 @@ type TestDrive = Awaited<ReturnType<typeof import('./scenes/testdrive.js').creat
 /** A lab session: his robot on the lab's grid, run by his program of blocks (src/scenes/labrun.js). */
 type LabRun = Awaited<ReturnType<typeof import('./scenes/labrun.js').createLabRun>>;
 
+/** A fight in the ring: his robot against another in a bout he watches (src/scenes/fight.js). */
+type Fight = Awaited<ReturnType<typeof import('./scenes/fight.js').createFight>>;
+
 /** A visit to the theatre: two robots playing their programs on its stage (src/scenes/showrun.js). */
 type ShowRun = Awaited<ReturnType<typeof import('./scenes/showrun.js').createShowRun>>;
 
 /**
- * A place the game can be in (src/main.js): the shop, the test hall, the lab or the theatre, as its scene file made it,
- * with the picture's look and the camera control – and, in the hall, the lab and the theatre, the physics, the session
- * with his robot (a test drive, a lab session, a show) and how to start one; fresh = a new session every visit.
+ * A place the game can be in (src/main.js): the shop, the test hall, the lab, the ring or the theatre, as its scene file
+ * made it, with the picture's look and the camera control – and, in the hall, the lab, the ring and the theatre, the
+ * physics, the session with his robot (a test drive, a lab session, a fight, a show) and how to start one; fresh = a new
+ * session every visit.
  */
 type Place = {
   scene: import('three/webgpu').Scene;
@@ -468,8 +475,8 @@ type Place = {
   look: PlaceLook;
   orbit: Orbit;
   physics?: typeof import('./sim/world.js');
-  drive?: TestDrive | LabRun | ShowRun | null;
-  start?(robotData: SavedRobot): Promise<TestDrive | LabRun | ShowRun>;
+  drive?: TestDrive | LabRun | Fight | ShowRun | null;
+  start?(robotData: SavedRobot): Promise<TestDrive | LabRun | Fight | ShowRun>;
   fresh?: boolean;
 };
 

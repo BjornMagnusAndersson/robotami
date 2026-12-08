@@ -44,6 +44,9 @@ export function createPoses(count) {
       after[o + 3] = r.x; after[o + 4] = r.y; after[o + 5] = r.z; after[o + 6] = r.w;
     },
 
+    /** The poses noted last (7 numbers a body, in order): read only – a replay copies them (src/gfx/replay.js). */
+    get now() { return after; },
+
     /** Forget the movement between the two poses (after a jump, like a reset: nothing to draw in between). */
     settle() { before.set(after); },
 

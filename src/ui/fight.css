@@ -1,0 +1,224 @@
+/* The ring (ui/fight.js): the name plates, the big words, the banner after a bout, "Aftur!" and the way back – and
+   the workshop's "Bardagi" button that leads there. Blue-and-gold hologram look; his corner is blue, the other red. */
+:root { --blue-corner: #2f8cff; --red-corner: #ff3b3b; }
+
+/* Bardagi: on the right above Forrita (which stands above Bílskúr), only in the shop, and not while a mode or a lesson is open */
+#ringOpen {
+  display: none; position: fixed; right: var(--edge); bottom: calc(var(--low) + 330px); align-items: center; gap: 10px;
+  min-height: 96px; padding: 0 26px 0 16px; background-color: var(--panel); font: 700 30px var(--title); color: var(--gold);
+  border-color: var(--gold); box-shadow: 0 0 22px rgba(255, 194, 71, .22);
+}
+#ringOpen .icon { width: 54px; height: 54px; }
+body[data-place=shop] #ringOpen { display: flex; animation: rise-in .5s ease both; }
+body[data-show] #ringOpen, body[data-mode] #ringOpen { display: none; }
+
+#fight { position: fixed; inset: 0; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .3s ease, visibility 0s .3s; }
+#fight.on { opacity: 1; visibility: visible; transition: opacity .3s ease; }
+#fight button { pointer-events: auto; }
+
+/* the name plates: top middle, under Hannes's message */
+.f-plates {
+  position: absolute; inset: calc(max(24px, env(safe-area-inset-top)) + 118px) 0 auto; width: max-content; margin: 0 auto;
+  display: flex; align-items: center; gap: 14px; white-space: nowrap;
+}
+.f-plate {
+  display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 6px 18px; border-radius: 12px;
+  background: var(--panel); border: 2px solid; font: 700 28px var(--title);
+}
+.f-plate .icon { width: 40px; height: 40px; }
+.f-face { display: contents; }
+.f-plate .f-face .icon { width: 46px; height: 46px; }
+.f-blue { color: #cfe5ff; border-color: var(--blue-corner); box-shadow: 0 0 18px rgba(47, 140, 255, .45); }
+.f-red { color: #ffd6d6; border-color: var(--red-corner); box-shadow: 0 0 18px rgba(255, 59, 59, .45); }
+.f-wins { display: flex; align-items: center; gap: 2px; color: var(--gold); }
+.f-wins .icon { width: 30px; height: 30px; }
+.f-wins i { font-style: normal; }
+.f-vs { color: var(--gold); filter: drop-shadow(0 0 8px rgba(255, 194, 71, .7)); }
+.f-vs .icon { width: 52px; height: 52px; }
+
+/* the big words: the countdown, "Af stað!", the knock-out count */
+.f-big {
+  position: absolute; left: 0; right: 0; top: 30%; text-align: center; font: 700 150px/1 var(--title); color: var(--gold);
+  text-shadow: 0 0 24px rgba(255, 194, 71, .7), 0 6px 30px rgba(0, 0, 0, .7);
+}
+.f-big[data-kind=go] { color: var(--cyan-hi); font-size: 110px; text-shadow: 0 0 24px rgba(63, 216, 255, .8), 0 6px 30px rgba(0, 0, 0, .7); }
+/* the referee's count: bigger, slamming in with a ring of red light that spreads out from it */
+.f-big[data-kind=ko] { color: #ff6a5a; font-size: 200px; text-shadow: 0 0 30px rgba(255, 59, 59, .9), 0 6px 30px rgba(0, 0, 0, .7); }
+.f-big[data-kind=ko]::after {
+  content: ''; position: absolute; left: 50%; top: 50%; width: 220px; height: 220px; margin: -110px 0 0 -110px; border-radius: 50%;
+  border: 8px solid #ff6a5a; box-shadow: 0 0 30px rgba(255, 59, 59, .8), inset 0 0 30px rgba(255, 59, 59, .6); opacity: 0;
+}
+.f-big.pop[data-kind=ko]::after { animation: f-ring .8s ease-out both; }
+@keyframes f-ring { from { opacity: 1; transform: scale(.4); } to { opacity: 0; transform: scale(1.9); } }
+.f-big.pop { animation: f-pop .55s cubic-bezier(.2, 1.6, .4, 1) both; }
+@keyframes f-pop { from { opacity: 0; transform: scale(2.2); } to { opacity: 1; transform: none; } }
+
+/* "Lota 2!" before a next round: cyan, a little smaller than the countdown */
+.f-big[data-kind=round] { color: #fff; font-size: 120px; text-shadow: 0 0 26px rgba(63, 216, 255, .85), 0 6px 30px rgba(0, 0, 0, .7); }
+
+/* the three round lights under the plates: empty, then his blue or the other's red; the round being fought pulses */
+.f-rounds { position: absolute; inset: calc(max(24px, env(safe-area-inset-top)) + 194px) 0 auto; width: max-content; margin: 0 auto; display: flex; gap: 18px; }
+.f-rounds i {
+  width: 38px; height: 38px; border-radius: 50%; border: 3px solid rgba(207, 229, 255, .55); background: rgba(8, 18, 36, .6);
+  transition: background-color .35s ease, box-shadow .35s ease, border-color .35s ease;
+}
+.f-rounds i[data-w="0"] { background: var(--blue-corner); border-color: #cfe5ff; box-shadow: 0 0 20px rgba(47, 140, 255, .9); }
+.f-rounds i[data-w="1"] { background: var(--red-corner); border-color: #ffd6d6; box-shadow: 0 0 20px rgba(255, 59, 59, .9); }
+.f-rounds i.now { border-color: var(--gold); animation: f-now 1s ease-in-out infinite alternate; }
+@keyframes f-now { from { box-shadow: 0 0 4px rgba(255, 194, 71, .3); } to { box-shadow: 0 0 22px rgba(255, 194, 71, .95); } }
+
+/* the corner break between two rounds: an hourglass in a ring of light that fills up (--p, 0 … 1); a tap goes on */
+.f-rest {
+  position: absolute; left: 50%; top: 56%; width: 150px; height: 150px; margin: -75px 0 0 -75px; border-radius: 50%; display: grid;
+  place-items: center; color: var(--gold);
+  background: conic-gradient(var(--gold) calc(var(--p, 0) * 360deg), rgba(8, 18, 36, .75) 0); box-shadow: 0 0 30px rgba(255, 194, 71, .35);
+}
+.f-rest[hidden] { display: none; }
+.f-rest::before { content: ''; position: absolute; inset: 12px; border-radius: 50%; background: var(--panel); }
+.f-rest .icon { position: relative; width: 84px; height: 84px; }
+
+/* after the bout: the banner in the middle (gold with a cup when his robot won) */
+.f-result {
+  position: absolute; inset: 30% 0 auto; width: max-content; margin: 0 auto; display: grid; justify-items: center; gap: 6px;
+  padding: 18px 48px 22px; border-radius: 18px; background: var(--panel); border: 2px solid var(--cyan);
+  box-shadow: 0 0 40px rgba(63, 216, 255, .35); animation: f-pop .6s cubic-bezier(.2, 1.4, .4, 1) both;
+}
+.f-result b { font: 700 92px/1 var(--title); color: var(--cyan-hi); }
+.f-how { font: 800 32px var(--read); color: var(--text); }
+.f-cup { display: none; color: var(--gold); }
+.f-cup .icon { width: 84px; height: 84px; }
+.f-result.f-won { border-color: var(--gold); box-shadow: 0 0 50px rgba(255, 194, 71, .45); }
+.f-result.f-won b { color: var(--gold); }
+.f-result.f-won .f-cup { display: block; }
+.f-result[hidden] { display: none; }
+
+/* another bout: big and gold where Prófa is in the workshop */
+#again { position: absolute; right: var(--edge); bottom: var(--low); display: flex; align-items: center; gap: 14px; padding: 0 34px 0 24px; }
+#again[hidden] { display: none; }
+#again .icon { width: 58px; height: 58px; }
+#again:not([hidden]) { animation: rise-in .5s ease both; }
+
+/* back to the workshop: top right, under the gear (like the test hall's) */
+#ringBack {
+  position: absolute; right: var(--edge); top: calc(max(24px, env(safe-area-inset-top)) + 90px); display: flex; align-items: center;
+  gap: 10px; min-height: 84px; padding: 0 24px 0 16px; font: 700 26px var(--title); color: var(--cyan-hi); background: var(--panel);
+}
+#ringBack .icon { width: 50px; height: 50px; }
+
+/* the entrance's title card: low in the middle, sliding in from its robot's side in its corner's colour; the name small,
+   the ring title big and gold (D-148) */
+.f-title {
+  position: absolute; left: 0; right: 0; bottom: calc(var(--low) + 40px); width: max-content; max-width: 92vw; margin: 0 auto;
+  display: grid; justify-items: center; gap: 2px; padding: 12px 44px 16px; border-radius: 16px; background: var(--panel);
+  border: 3px solid var(--blue-corner); box-shadow: 0 0 46px rgba(47, 140, 255, .55), inset 0 0 30px rgba(47, 140, 255, .25);
+}
+.f-title[hidden] { display: none; }
+.f-title[data-side="1"] { border-color: var(--red-corner); box-shadow: 0 0 46px rgba(255, 59, 59, .55), inset 0 0 30px rgba(255, 59, 59, .25); }
+.f-title .f-name { display: flex; align-items: center; gap: 12px; font: 700 30px var(--title); color: #cfe5ff; letter-spacing: .04em; }
+.f-title .f-face .icon { width: 50px; height: 50px; }
+.f-title[data-side="1"] .f-name { color: #ffd6d6; }
+.f-title strong {
+  font: 700 76px/1.05 var(--title); color: var(--gold); white-space: nowrap;
+  text-shadow: 0 0 22px rgba(255, 194, 71, .75), 0 4px 0 #8a5a00, 0 8px 26px rgba(0, 0, 0, .6);
+}
+.f-title.in { animation: f-title-l .7s cubic-bezier(.2, 1.3, .4, 1) both; }
+.f-title.in[data-side="1"] { animation-name: f-title-r; }
+.f-title.in strong { animation: f-shine 1.4s ease-out .35s both; }
+@keyframes f-title-l { from { opacity: 0; transform: translateX(-60vw) skewX(-12deg); } to { opacity: 1; transform: none; } }
+@keyframes f-title-r { from { opacity: 0; transform: translateX(60vw) skewX(12deg); } to { opacity: 1; transform: none; } }
+@keyframes f-shine { from { transform: scale(.6); filter: brightness(2.2); } 40% { transform: scale(1.08); } to { transform: none; filter: none; } }
+
+/* a robot's little bubble ("Haha!", "Úff!", "Jei!", "Takk!"): over the robot, pops up and floats away */
+.f-bubble {
+  position: absolute; left: 0; top: 0; transform: translate(calc(var(--x, -999px) - 50%), calc(var(--y, -999px) - 100%));
+  padding: 6px 18px 8px; border-radius: 22px; background: #fff; color: #172033; font: 800 30px var(--read); white-space: nowrap;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, .45);
+}
+.f-bubble::after {
+  content: ''; position: absolute; left: 50%; bottom: -10px; margin-left: -10px; border: 10px solid transparent; border-bottom: 0;
+  border-top-color: #fff;
+}
+.f-bubble[hidden], .f-bubble.away { display: none; }
+.f-bubble[data-kind=close] { background: #ffe066; }
+.f-bubble[data-kind=close]::after { border-top-color: #ffe066; }
+.f-bubble[data-kind=cheer] { background: var(--gold); }
+.f-bubble[data-kind=cheer]::after { border-top-color: var(--gold); }
+.f-bubble.pop { animation: f-bubble 1.6s ease-out both; }
+@keyframes f-bubble {
+  from { opacity: 0; scale: .3; } 12% { opacity: 1; scale: 1.15; } 22% { scale: 1; } 75% { opacity: 1; translate: 0 -14px; }
+  to { opacity: 0; translate: 0 -30px; }
+}
+
+/* the opponents beside "Aftur!": a round picture each, the one in the ring now ringed in red */
+.f-foes {
+  position: absolute; right: calc(var(--edge) + 300px); bottom: var(--low); display: flex; gap: 14px; pointer-events: auto;
+  animation: rise-in .5s ease .1s both;
+}
+.f-foes[hidden] { display: none; }
+.f-pick {
+  width: 96px; height: 96px; padding: 0; border-radius: 50%; display: grid; place-items: center; background: var(--panel);
+  border: 3px solid rgba(255, 255, 255, .25); color: #ffd6d6; overflow: hidden;
+}
+.f-pick img { width: 112%; height: 112%; object-fit: contain; }
+.f-pick .icon { width: 54px; height: 54px; }
+.f-pick.on { border-color: var(--red-corner); box-shadow: 0 0 22px rgba(255, 59, 59, .6); }
+
+/* the best moment again: black film bars sliding in at the top and bottom, a badge winding back with a blinking red dot */
+.f-replay { position: absolute; inset: 0; box-shadow: inset 0 0 160px rgba(0, 0, 0, .55); }
+.f-replay[hidden] { display: none; }
+.f-replay::before, .f-replay::after {
+  content: ''; position: absolute; left: 0; right: 0; height: 9vh; background: #04060a; animation: f-bar .45s ease-out both;
+}
+.f-replay::before { top: 0; }
+.f-replay::after { bottom: 0; --from: 100%; }
+@keyframes f-bar { from { transform: translateY(var(--from, -100%)); } to { transform: none; } }
+.f-rec {
+  position: absolute; left: calc(var(--edge) + 8px); bottom: calc(9vh + 18px); display: flex; align-items: center; gap: 12px;
+  padding: 8px 18px 8px 14px; border-radius: 14px; background: rgba(4, 6, 10, .7); border: 2px solid rgba(255, 255, 255, .35);
+  color: #fff; animation: rise-in .4s ease .2s both;
+}
+.f-rec .icon { width: 58px; height: 58px; animation: f-wind 1s steps(2) infinite; }
+.f-rec i { width: 22px; height: 22px; border-radius: 50%; background: #ff3b3b; box-shadow: 0 0 14px #ff3b3b; animation: f-blink 1s steps(2) infinite; }
+@keyframes f-wind { 50% { transform: translateX(-6px); } }
+@keyframes f-blink { 50% { opacity: .15; } }
+
+/* the winner photo: the picture frozen in a white frame (dimmed round it), its caption in the frame's wide bottom edge */
+.f-photo { position: absolute; inset: 0; }
+.f-photo[hidden] { display: none; }
+.f-shot {
+  --cap: min(104px, 17vh);
+  position: absolute; inset: 13vh 9vw calc(var(--cap) + 4vh); border: min(16px, 3vh) solid #fbf8f1; border-bottom-width: 0; border-radius: 6px;
+  box-shadow: 0 0 0 100vmax rgba(4, 6, 12, .5), 0 18px 50px rgba(0, 0, 0, .6);
+}
+.f-shot.in { animation: f-shot .7s cubic-bezier(.2, 1.3, .4, 1) both; }
+@keyframes f-shot { from { transform: scale(1.12) rotate(0); } to { transform: rotate(-2deg); } }
+.f-caption {
+  position: absolute; left: max(-16px, -3vh); right: max(-16px, -3vh); top: 100%; height: var(--cap); display: flex; align-items: center; justify-content: center;
+  gap: min(18px, 2vw); background: #fbf8f1; border-radius: 0 0 6px 6px; font: 700 min(52px, 6.4vw, 9vh) var(--title); color: #26324a;
+  white-space: nowrap;
+}
+.f-badge .icon { width: min(120px, 15vw, 22vh); height: min(120px, 15vw, 22vh); margin-top: -6vh; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .35)); }
+.f-badge:not([class*=belt-]) .icon { width: 76px; height: 76px; margin-top: 0; color: var(--gold); stroke: #8a5a00; stroke-width: 2; }
+
+#fight:not([data-photo=""])[data-photo] :is(.f-plates, .f-rounds), #fight[data-replay="1"] :is(.f-plates, .f-rounds) { opacity: 0; transition: opacity .3s; }
+#fight:not([data-photo=""])[data-photo] .f-rec { display: none; }
+
+/* the camera's flash */
+.f-flash { position: absolute; inset: 0; background: #fff; opacity: 0; }
+.f-flash.go { animation: f-flash .7s ease-out both; }
+@keyframes f-flash { from { opacity: 0; } 6% { opacity: .95; } to { opacity: 0; } }
+
+/* a tap anywhere goes on past the replay or the photo (under the way back) */
+.f-skip { position: absolute; inset: 0; background: none; border: 0; border-radius: 0; box-shadow: none; }
+.f-skip[hidden] { display: none; }
+#fight .f-skip { pointer-events: auto; }
+#ringBack { z-index: 1; }
+
+/* the belts in their colours (src/arena/belts.js BELTS): strap, plates, jewel – the ring's photo and the garage shelf */
+.belt-kubbur { --strap: #d3123f; --plate: #c8cdd3; --jewel: #3fc6e0; }
+.belt-krabbi { --strap: #f08a24; --plate: #e8ebee; --jewel: #d3123f; }
+.belt-flippi { --strap: #1f4fd1; --plate: #ffc247; --jewel: #f2c200; }
+[class*=belt-] svg { stroke: rgba(0, 0, 0, .55); stroke-width: 1.6; }
+[class*=belt-] svg .b-strap { fill: var(--strap); }
+[class*=belt-] svg .b-plate { fill: var(--plate); }
+[class*=belt-] svg .b-jewel { fill: var(--jewel); stroke: none; }

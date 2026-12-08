@@ -65,9 +65,11 @@
    (the hill's sand: a rolling cart comes to a stop on it).
    Flying: lift(speed) throws the whole robot upwards (the test hall's
    geysir), and clearance() tells how high it is over whatever is
-   under it (to notice a big jump).
+   under it (to notice a big jump); tumble(axis, rate, about) turns
+   it a little faster as one piece (a fight's helps).
    Carrying: carry(pos, quat, dt) lifts the whole robot gently, as one piece, towards a pose (the theatre's guard
-   brings a stuck robot back to its mark with it).
+   brings a stuck robot back to its mark with it); hoist(turn, by) sets it down turned and moved, standing still (the
+   fight's crane and referee).
    Leaning: tilt() tells how upright it stands on the ground under it
    (the test hall warns when it leans far over).
    Coasting: coast(true) makes the wheel motors let go, like a clutch,
@@ -105,6 +107,9 @@ const FREE = { drag: 1.5, grip: 50 };
 // they can push (B-002): a servo lifts a mass of about 5 held 2 units out (the starter's arm needs about 150 of its
 // 1000), so an order to jump can't whip a long arm round, and nothing pushes into the floor or a wall with endless
 // force. A finger carries only itself: it can be much stiffer (it hangs where it is told, not 3° lower) and pushes softly.
+// A stronger servo (a link's strength k) pushes k times as hard and follows k times as quickly: its spring is k² as
+// stiff and k as damped (still just damped enough not to overshoot) – so a load on it (a robot on a flipper's plate)
+// holds it back less, and the flipper snaps up under a robot instead of sinking under it.
 // A pen arm's lift (the Pennaarmur) holds like a servo but pushes only a little more than its pen weighs: lowered onto
 // the floor it rests its nib there and never heaves the robot up
 const HOLD = { servo: { stiff: 10000, damp: 200, force: 1000 }, finger: { stiff: 200000, damp: 300, force: 100 }, pen: { stiff: 10000, damp: 200, force: 40 } };
@@ -289,7 +294,9 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, pitch = 0, team =
   const { RAPIER, world } = w;
   const bit = 1 << (team + 1);
   const groups = ((bit << 16) | (0xffff & ~bit)) >>> 0;      // member of its own team, hits everything else
-  const list = built.bodies.map(b => ({ b, body: null }));
+  // per body: its physics body, the joint that holds it on the body it hangs from, its colliders (in the order of b.colliders)
+  const list = built.bodies.map(b => ({ b, body: null, joint: null, shapes: [] }));
+  let debris = [];                       // parts knocked off in a fight: { n, body } (see drop)
   const byKey = new Map(list.map(e => [e.b.key, e])), below = reachBelow(built), heavy = heavyRounds(built);   // how far it reaches under its base
   /** How well part n works on the power it gets (0 = it has none, 1 = fully). */
   const gain = n => (powered ? powered.get(n) ?? 0 : 1);
@@ -303,6 +310,7 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, pitch = 0, team =
   let stood = 0, calm = 0;               // steps in a row every wheel has been braked; steps in a row it barely moved as well
   let shifting = false;                  // true while a gearbox still has to bring its wheel to the speed it was given
   let coasting = false;                  // true while the wheel motors have let go (coast)
+  const letGo = new Set();               // why they have let go: 'jet' (a booster blows), 'rest' (a fight's hot motors rest)
   let frozen = false;                    // true while every piece is held where it is (hold)
 
   /**
@@ -317,14 +325,15 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, pitch = 0, team =
       const bend = !!e.b.joint && isBend(e.b.joint.link);
       e.body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(t.x, t.y, t.z).setRotation(q)
         .setAdditionalSolverIterations(Math.max(heavy, bend ? BEND.rounds : 0)));
-      for (const c of e.b.colliders) world.createCollider(colliderDesc(RAPIER, c).setCollisionGroups(groups), e.body);
+      e.shapes = e.b.colliders.map(c => world.createCollider(colliderDesc(RAPIER, c).setCollisionGroups(groups), e.body));
     }
-    wheels = []; servos = new Map(); spinners = []; lastDrive = null; stood = calm = 0; shifting = false; coasting = false; frozen = false;
+    wheels = []; servos = new Map(); spinners = []; lastDrive = null; stood = calm = 0; shifting = false; coasting = false; frozen = false; letGo.clear();
     for (const { b, body } of list) {
       if (!b.joint) continue;
       const parent = byKey.get(b.parent);
       const anchor = new Vector3().setFromMatrixPosition(b.frame).sub(new Vector3().setFromMatrixPosition(parent.b.frame));
       const joint = world.createImpulseJoint(RAPIER.JointData.revolute(anchor, { x: 0, y: 0, z: 0 }, b.joint.axis), parent.body, body, true);
+      byKey.get(b.key).joint = joint;
       const { link } = b.joint;
       if (link.joint === 'motor') {
         // the tyre's radius, how fast its motor turns it at most and how hard it pushes (a link may gear its motor, and so
@@ -366,8 +375,9 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, pitch = 0, team =
         spinners.push({ joint, body, n: b.joint.n, top: SPIN.speed * (link.speed ?? 1), gain: -1 });   // gain: what it was last told to spin on
       } else {
         if (link.limits) joint.setLimits(link.limits[0], link.limits[1]);
-        const hold = link.joint === 'fling' ? FLING.hold : HOLD[link.joint];
-        joint.setMotorMaxForce(hold.force * (link.strength ?? 1));
+        const k = link.strength ?? 1, kind = link.joint === 'fling' ? FLING.hold : HOLD[link.joint];
+        const hold = link.joint === 'servo' ? { ...kind, stiff: kind.stiff * k * k, damp: kind.damp * k } : kind;
+        joint.setMotorMaxForce(kind.force * k);
         joint.configureMotorPosition(0, hold.stiff, hold.damp);
         servos.set(b.key, { joint, hold, n: b.joint.n, target: 0, moved: false, limits: link.limits ?? [-Infinity, Infinity] });
       }
@@ -388,6 +398,12 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, pitch = 0, team =
     }
   }
   create();
+
+  /** The pieces knocked off go (the robot is put back whole, or taken out). */
+  function clearDebris() {
+    for (const d of debris) world.removeRigidBody(d.body);
+    debris = [];
+  }
 
   /**
    * Before every physics step: each wheel's gearbox brings its speed a little closer to the speed it was told (at most
@@ -457,6 +473,23 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, pitch = 0, team =
     for (let i = 0; i < list.length; i++) poses.note(i, list[i].body);
   }
   remember(); poses.settle();
+
+  /** True when a piece is still on the robot: no joint between it and the main body has come off (shed). */
+  function attached(e) {
+    for (let x = e; x.b.joint; x = byKey.get(x.b.parent)) if (!x.joint) return false;
+    return true;
+  }
+  const middle = new Vector3();                     // reused by tumble() and carry()
+  /** The middle of mass of the pieces `on` (entries of the list), written into `middle`. */
+  function massMiddle(on) {
+    let mass = 0;
+    middle.set(0, 0, 0);
+    for (const { body } of on) {
+      const p = body.worldCom(), m = body.mass();
+      middle.x += p.x * m; middle.y += p.y * m; middle.z += p.z * m; mass += m;
+    }
+    middle.divideScalar(mass || 1);
+  }
 
   const down = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });   // reused by overGround()
   const pose = new Matrix4(), placed = new Matrix4(), spot = new Vector3(), turned = new Quaternion();   // reused by overGround()
@@ -593,6 +626,26 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, pitch = 0, team =
     },
 
     /**
+     * Turn the whole robot a little faster about a line through point `about` (its middle of mass when not given; an
+     * edge it rests on, so it rolls over that): every piece still on it gets `rate` radians per second more spin about
+     * `axis` (a unit vector) and the speed that goes with it, as if the robot were one piece – so it stays together (a
+     * fight's helps, src/arena/help.js). Pieces knocked off don't turn with it.
+     * @param {{ x: number, y: number, z: number }} axis
+     * @param {number} rate
+     * @param {{ x: number, y: number, z: number }} [about]
+     */
+    tumble(axis, rate, about) {
+      const on = list.filter(attached);
+      if (about) middle.copy(about); else massMiddle(on);
+      for (const { body } of on) {
+        const p = body.worldCom(), v = body.linvel(), s = body.angvel();
+        const rx = p.x - middle.x, ry = p.y - middle.y, rz = p.z - middle.z;     // (its speed grows by rate · axis × r)
+        body.setLinvel({ x: v.x + rate * (axis.y * rz - axis.z * ry), y: v.y + rate * (axis.z * rx - axis.x * rz), z: v.z + rate * (axis.x * ry - axis.y * rx) }, true);
+        body.setAngvel({ x: s.x + rate * axis.x, y: s.y + rate * axis.y, z: s.z + rate * axis.z }, true);
+      }
+    },
+
+    /**
      * Tip the whole robot nose down (speed > 0, radians per second; nose up below 0) round its main body's middle, as one
      * piece: every piece turns with the same speed and moves as a turning robot would move it. Gravity and its wheels
      * bring it back – a bow (the theatre: src/sim/show.js).
@@ -607,6 +660,33 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, pitch = 0, team =
         body.setLinvel({ x: v.x + ay * dz - az * dy, y: v.y + az * dx - ax * dz, z: v.z + ax * dy - ay * dx }, true);
         body.setAngvel({ x: w.x + ax, y: w.y + ay, z: w.z + az }, true);
       }
+    },
+
+    /**
+     * Hoist the whole robot the way a crane does (a fight's comic help, src/arena/bout.js; the fight lab turns robots
+     * over with it): every piece still on it is turned by `turn` (a Quaternion) about the robot's middle of mass, and
+     * moved by `by` (units), standing still – it stays in one piece, its arms as they are. Returns the height of its
+     * lowest point afterwards.
+     * @param {Quaternion} turn
+     * @param {{ x: number, y: number, z: number }} by
+     */
+    hoist(turn, by) {
+      const on = list.filter(attached);
+      massMiddle(on);
+      let low = Infinity;
+      for (const { b, body } of on) {
+        const t = body.translation(), r = body.rotation();
+        spot.set(t.x, t.y, t.z).sub(middle).applyQuaternion(turn).add(middle);
+        spot.x += by.x; spot.y += by.y; spot.z += by.z;
+        turned.copy(turn).multiply(held.set(r.x, r.y, r.z, r.w));
+        body.setTranslation(spot, true);
+        body.setRotation(turned, true);
+        body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+        body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+        pose.compose(spot, turned, ONE);
+        for (const c of b.colliders) low = Math.min(low, lowPoint(c, placed.multiplyMatrices(pose, c.matrix)));
+      }
+      return low;
     },
 
     /**
@@ -706,8 +786,11 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, pitch = 0, team =
     /**
      * Let the wheels roll freely (on = true: their motors let go, like a clutch), or let the motors take hold again:
      * then each gearbox starts from the speed its wheel rolls at now, and brings it back to the speed it was told.
+     * why = the reason ('jet': a booster blows, 'rest': a fight's hot motors rest): they let go while any reason holds.
      */
-    coast(on) {
+    coast(on, why = 'jet') {
+      if (on) letGo.add(why); else letGo.delete(why);
+      on = letGo.size > 0;
       if (on === coasting) return;
       coasting = on;
       for (const wh of wheels) {
@@ -749,6 +832,55 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, pitch = 0, team =
     /** A copy of every piece's pose after the last step (a ghost run keeps them: src/sim/ghost.js). */
     snapshot: () => poses.snapshot(),
 
+    /**
+     * Piece `key` ('n:link') comes off (knocked loose in a fight): the joint that holds it goes, so it falls away as a
+     * real piece with everything on it, and its motor or servo no longer listens. It stays this robot's (drawn, and
+     * passing through the robot's other pieces) until reset() builds the robot whole again. Returns false for a piece
+     * that has no joint or has already come off.
+     */
+    shed(key) {
+      const e = byKey.get(key);
+      if (!e?.joint) return false;
+      world.removeImpulseJoint(e.joint, true);
+      e.joint = null;
+      wheels = wheels.filter(wh => wh.body !== e.body);
+      spinners = spinners.filter(sp => sp.body !== e.body);
+      servos.delete(key);
+      moving = [...servos.values()];
+      return true;
+    },
+
+    /**
+     * Part n's own shapes come off the body that carries them (a part bolted on, knocked loose in a fight): they become
+     * a loose piece of their own, at the same place and speed, falling and tumbling as a real piece (still this robot's:
+     * it passes through the robot's other pieces). The robot gets lighter. Returns the new piece's body, or null when the
+     * part has no shapes left on the robot. reset() puts it back on.
+     * @param {number} n
+     */
+    drop(n) {
+      let piece = null;
+      for (const e of list) {
+        const going = e.b.colliders.map((c, k) => (c.n === n && e.shapes[k] ? k : -1)).filter(k => k >= 0);
+        if (!going.length) continue;
+        const t = e.body.translation(), r = e.body.rotation();
+        piece = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(t.x, t.y, t.z).setRotation(r)
+          .setLinvel(e.body.linvel().x, e.body.linvel().y, e.body.linvel().z).setAngvel(e.body.angvel()));
+        for (const k of going) {
+          world.createCollider(colliderDesc(RAPIER, e.b.colliders[k]).setCollisionGroups(groups), piece);
+          world.removeCollider(e.shapes[k], true);
+          e.shapes[k] = null;
+        }
+        debris.push({ n, body: piece });
+      }
+      return piece;
+    },
+
+    /** The parts knocked off so far ({ n, body }: for drawing them where they lie). */
+    get debris() { return debris; },
+
+    /** Every body's pose after the last step (7 numbers each, in the order of built.bodies; read only: src/gfx/replay.js copies it). */
+    get pose() { return poses.now; },
+
     /** Move the meshes to the robot's pose between the last two steps (alpha 0–1). */
     sync(alpha) {
       for (let i = 0; i < list.length; i++) poses.place(i, list[i].b.node, alpha);
@@ -757,9 +889,10 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, pitch = 0, team =
     /** True when any piece has gone wild (NaN or flown off); the caller resets the robot and logs RA-F02. */
     isWild: () => list.some(e => w.isWild(e.body)),
 
-    /** Put the robot back on its wheels at pos, turned by yaw (and tipped nose down by pitch), standing still. */
+    /** Put the robot back on its wheels at pos, turned by yaw (and tipped nose down by pitch), standing still (whole: what came off is back on). */
     reset(p = place.pos, turn = place.yaw, pitch = place.pitch) {
       for (const e of list) world.removeRigidBody(e.body);
+      clearDebris();
       place = { pos: p, yaw: turn, pitch };
       create();
       remember(); poses.settle();
@@ -769,6 +902,7 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, pitch = 0, team =
     remove() {
       stopGears();
       for (const e of list) world.removeRigidBody(e.body);
+      clearDebris();
     },
   };
 }

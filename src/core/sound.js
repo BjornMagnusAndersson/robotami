@@ -283,6 +283,27 @@ export const SOUNDS = {
       noise(ac, out, t, { type: 'lowpass', freq: 900, q: 0.7, peak: 0.05, attack: 0.15, decay: 0.6 });
     },
   },
+  // a robot swallows a gulp of oil in the ring's corner (src/scenes/swig.js): a bubbly "gl-uk", two quick bubbles going up
+  // over a soft low thump
+  glug: {
+    len: 0.24,
+    /** Two rising sine bubbles, the second a little higher, and a low thump of noise. */
+    play(ac, out, t) {
+      tone(ac, out, t, { f0: 160, f1: 420, glide: 0.07, peak: 0.3, attack: 0.008, decay: 0.1 });
+      tone(ac, out, t + 0.09, { f0: 220, f1: 520, glide: 0.06, peak: 0.26, attack: 0.008, decay: 0.12 });
+      noise(ac, out, t, { type: 'lowpass', freq: 500, q: 0.8, peak: 0.12, attack: 0.005, decay: 0.06 });
+    },
+  },
+  // Kátur after its oil: a little cartoon burp – a low, buzzy croak sagging down, with a rumble of air
+  burp: {
+    len: 0.48,
+    /** A low sawtooth and a square sagging down (softened), over a short rumble of noise. */
+    play(ac, out, t) {
+      tone(ac, out, t, { type: 'sawtooth', f0: 125, f1: 85, glide: 0.35, peak: 0.24, attack: 0.02, decay: 0.42, lowpass: 650 });
+      tone(ac, out, t, { type: 'square', f0: 127, f1: 84, glide: 0.35, peak: 0.08, attack: 0.02, decay: 0.38, lowpass: 500 });
+      noise(ac, out, t, { type: 'lowpass', freq: 320, q: 1, peak: 0.1, attack: 0.01, decay: 0.3 });
+    },
+  },
   // the Geysir erupts: a rushing whoosh that rises, a deep rumble under it and a hiss of steam
   whoosh: {
     len: 0.95,
@@ -370,6 +391,107 @@ export const SOUNDS = {
         tone(ac, out, t + at, { type: 'triangle', f0: f / 2, peak: 0.1, attack: 0.01, decay: 0.12 });
       });
       for (const f of [1047, 1319, 1568]) bell(ac, out, t + 0.6, f, 0.34, 0.1);
+    },
+  },
+  // the ring's bell (src/scenes/fight.js), at the start of a bout and at its end: the boxing ring's ding-ding-ding – a
+  // big brass bell struck three times quickly, each strike ringing on under the next
+  bell: {
+    len: 0.95,
+    /** Three strikes: the hum, the strike note and its inharmonic partials (the high ones dying first), and the clack. */
+    play(ac, out, t) {
+      [0, 0.13, 0.26].forEach((at, n) => {
+        const k = n === 2 ? 1 : 0.8;                  // (the last strike a little louder: it rings out)
+        [[1, 0.13, 0.66], [2.0, 0.08, 0.55], [2.76, 0.05, 0.4], [5.4, 0.035, 0.26], [8.9, 0.02, 0.15]].forEach(([f, peak, decay]) =>
+          tone(ac, out, t + at, { f0: 740 * f, peak: peak * k, attack: 0.003, decay }));
+        noise(ac, out, t + at, { type: 'highpass', freq: 3500, q: 0.7, peak: 0.07 * k, decay: 0.03 });
+      });
+    },
+  },
+  // two robots locked together in the ring (src/scenes/fight.js, a clinch): a low metal groan with a creak in it
+  strain: {
+    len: 0.55,
+    /** A low sawtooth sliding down and wobbling, a creaking band of noise, and a faint knock of metal on metal. */
+    play(ac, out, t) {
+      tone(ac, out, t, { type: 'sawtooth', f0: 96, f1: 70, glide: 0.45, peak: 0.1, attack: 0.05, decay: 0.45, lowpass: 420 });
+      tone(ac, out, t + 0.04, { type: 'sawtooth', f0: 101, f1: 74, glide: 0.4, peak: 0.07, attack: 0.05, decay: 0.4, lowpass: 380 });
+      noise(ac, out, t, { freq: 700, to: 1500, q: 6, peak: 0.07, attack: 0.08, decay: 0.4 });
+      tone(ac, out, t + 0.3, { type: 'triangle', f0: 330, f1: 260, glide: 0.08, peak: 0.05, decay: 0.12 });
+    },
+  },
+  // the referee's whistle in the ring: a short high trill, twice (he parts two robots that cannot get free)
+  whistle: {
+    len: 0.55,
+    /** Two bursts of a bright, slightly breathy sine trill. */
+    play(ac, out, t) {
+      for (const at of [0, 0.26]) {
+        tone(ac, out, t + at, { f0: 2350, f1: 2500, glide: 0.04, peak: 0.16, attack: 0.01, decay: 0.2 });
+        tone(ac, out, t + at, { f0: 2365, f1: 2520, glide: 0.04, peak: 0.1, attack: 0.01, decay: 0.2 });
+        noise(ac, out, t + at, { type: 'highpass', freq: 5000, q: 0.7, peak: 0.04, decay: 0.2 });
+      }
+    },
+  },
+  // a big moment in the ring: the whole crowd swells into a roar and dies away – a band of noise rising and falling,
+  // a rumble of stamping under it and a flurry of happy robot chirps from all over the stands
+  swell: {
+    len: 0.98,
+    /** A rising and falling roar, a low rumble, and twelve chirps going up. */
+    play(ac, out, t) {
+      noise(ac, out, t, { freq: 900, to: 2400, q: 0.5, peak: 0.15, attack: 0.35, decay: 0.6 });
+      noise(ac, out, t, { type: 'lowpass', freq: 320, q: 0.6, peak: 0.1, attack: 0.3, decay: 0.65 });
+      [1046, 1319, 1175, 1568, 1397, 1760, 1568, 2093, 1760, 2349, 1976, 2637].forEach((f, i) =>
+        tone(ac, out, t + 0.08 + i * 0.055, { type: 'triangle', f0: f * 0.75, f1: f, glide: 0.06, peak: 0.055, decay: 0.16 }));
+    },
+  },
+  // a spark fountain by the corner post at a robot's entrance: a whoosh up as it lights, and its sparks crackling
+  gerb: {
+    len: 0.9,
+    /** A rising hiss, then a run of tiny crackles. */
+    play(ac, out, t) {
+      noise(ac, out, t, { type: 'highpass', freq: 1800, to: 5200, q: 0.6, peak: 0.11, attack: 0.05, decay: 0.8 });
+      for (let i = 0; i < 7; i++) noise(ac, out, t + 0.08 + i * 0.09, { freq: 5600 - (i % 3) * 700, q: 5, peak: 0.06, decay: 0.02 });
+    },
+  },
+  // the winner photo's camera (src/scenes/fight.js): a toy camera's shutter – a crisp click-clack and the flash's whine
+  shutter: {
+    len: 0.5,
+    /** Two short clicks of noise, a low knock under them, and a thin tone gliding up (the flash charging again). */
+    play(ac, out, t) {
+      noise(ac, out, t, { freq: 3600, q: 2.2, peak: 0.26, decay: 0.025 });
+      tone(ac, out, t, { f0: 140, f1: 90, glide: 0.04, peak: 0.16, decay: 0.06 });
+      noise(ac, out, t + 0.07, { freq: 2600, q: 2, peak: 0.2, decay: 0.03 });
+      tone(ac, out, t + 0.12, { f0: 1800, f1: 4200, glide: 0.34, peak: 0.025, attack: 0.05, decay: 0.32 });
+    },
+  },
+  // the best moment again (src/scenes/fight.js): a tape winding back – a falling warble of noise and a wobbling tone
+  rewind: {
+    len: 0.6,
+    /** A band of noise sweeping down, fast clicks over it, a tone sliding down. */
+    play(ac, out, t) {
+      noise(ac, out, t, { freq: 4200, to: 900, q: 2.5, peak: 0.16, attack: 0.02, decay: 0.55 });
+      for (let i = 0; i < 6; i++) noise(ac, out, t + i * 0.07, { freq: 3000, q: 6, peak: 0.05, decay: 0.015 });
+      tone(ac, out, t, { type: 'triangle', f0: 1400, f1: 300, glide: 0.5, peak: 0.07, decay: 0.55 });
+    },
+  },
+  // two robots crash in the ring: a hollow metal bonk (a panel struck) and a spit of grit – a toy crash, nothing breaks
+  clang: {
+    len: 0.42,
+    /** Low knock, two clashing metal tones and a short scrape of noise. */
+    play(ac, out, t) {
+      tone(ac, out, t, { f0: 170, f1: 85, glide: 0.1, peak: 0.34, decay: 0.2 });
+      tone(ac, out, t, { type: 'triangle', f0: 523, peak: 0.08, decay: 0.38 });
+      tone(ac, out, t, { type: 'triangle', f0: 739, peak: 0.06, decay: 0.3 });
+      noise(ac, out, t, { freq: 2600, q: 1.1, peak: 0.2, decay: 0.07 });
+    },
+  },
+  // the robot fans cheer: a swelling roar of the crowd (a band of noise) under happy little robot chirps going up
+  cheer: {
+    len: 0.95,
+    /** A roar that swells and fades, and eight chirps from all over the crowd. */
+    play(ac, out, t) {
+      noise(ac, out, t, { freq: 1400, to: 2200, q: 0.6, peak: 0.16, attack: 0.25, decay: 0.65 });
+      noise(ac, out, t, { type: 'lowpass', freq: 600, q: 0.5, peak: 0.08, attack: 0.2, decay: 0.6 });
+      [1046, 1319, 1175, 1568, 1397, 1760, 1568, 2093].forEach((f, i) =>
+        tone(ac, out, t + 0.05 + i * 0.09, { type: 'triangle', f0: f * 0.8, f1: f, glide: 0.07, peak: 0.07, decay: 0.16 }));
     },
   },
   // a felt bump: a short deep drop (the iPad's stand-in for vibration)

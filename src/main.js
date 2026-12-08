@@ -15,6 +15,8 @@
    robot on a grid of squares and his program of blocks, D-106) →
    the theatre button → the theatre (Leikhúsið, built on first use: two
    of his robots play their programs on a stage, D-053).
+   "Bardagi" → the ring (built the first time too: his robot fights
+   Kubbur, src/scenes/fight.js) → "Verkstæði" → the shop …
    A wipe covers the screen while the place changes. Each place keeps
    its scene and its camera; only one picture pipeline exists at a time
    (see gfx/pipeline.js: the screen-sized effect pictures are big).
@@ -41,6 +43,8 @@ import { createShowRun } from './scenes/showrun.js';
 import { castOf } from './logic/show.js';
 import { EXAMPLES } from './learn/stage.js';
 import { cleanProgram, cardOf } from './logic/program.js';
+import { createRing } from './scenes/ring.js';
+import { createFight } from './scenes/fight.js';
 import { iconSvg } from './ui/icons.js';
 import { createBench } from './workshop/bench.js';
 import { setupMenu } from './ui/menu.js';
@@ -80,6 +84,9 @@ const LENS = 38;                                    // degrees: how tall the cam
 // how narrow and how wide (degrees) the view may get across: on an iPad (or a computer), and on a phone – wider both
 // ways there, so the whole robot and some room fit on the small screen between the buttons (B-049)
 const ACROSS = { tablet: [24, 56], phone: [32, 66] };
+// how much of the ring's show each quality tier has room for (src/scenes/ring.js: 0 a sparse crowd, thin fog and
+// fountains; 1 more; 2 – 'high' and 'ultra' – the full show): the old iPad loses show pieces before frames (D-149)
+const SHOW_LEVEL = { floor: 0, low: 0, medium: 1 };
 
 /**
  * Notices when nothing is happening: no touch, pointer or wheel input and a still camera.
@@ -130,6 +137,7 @@ const LOOK = {
   shop: { rays: 0xffd9a8, shafts: 0.5, bloom: 0.8, ssr: 0.6 },
   hall: { rays: 0xffffff, shafts: 0, bloom: 0.6, ssr: 0.9 },
   lab: { rays: 0x9fd8ff, shafts: 0, bloom: 0.6, ssr: 0.8 },
+  ring: { rays: 0xcfe4ff, shafts: 0, bloom: 0.6, ssr: 0.6 },
   theatre: { rays: 0xffe0b0, shafts: 0, bloom: 0.85, ssr: 0.45 },
 };
 
@@ -239,7 +247,7 @@ async function boot() {
   const shopLetters = egg.dress('shop', shop.scene);
   // (later: what shows in a place later and is made ready with it, see newPipeline – in the shop the assembly show's
   // bolts and sparks, the robot's lights until their part has arrived, its cables and port markers during the show)
-  /** @type {{ shop: Place, hall?: HallPlace, lab?: LabPlace, theatre?: TheatrePlace }} */
+  /** @type {{ shop: Place, hall?: HallPlace, lab?: LabPlace, theatre?: TheatrePlace, ring?: Place }} */
   const places = { shop: { ...shop, later: () => [...shop.hidden, ...bench.built.lights, ...wiring.later(), ...shopLetters], look: LOOK.shop, orbit: createOrbit(camera, renderer.domElement, shop.view) } };
   places.shop.orbit.onPhone(onPhone());                // on a phone the camera may back away further (B-049)
   let here = places.shop, moving = false;
@@ -269,11 +277,13 @@ async function boot() {
   const row = $('paintBar');                            // the workshop's button row (made by the paint screen)
 
   /**
-   * Make things that will show in the shop later (not in its scene yet, or hidden) ready on the GPU as the shop's
-   * picture pipeline will draw them, with the shop's lights and reflections, so nothing stutters the first time they
-   * are drawn: in turn, in the background (gfx/line.js). Returns a promise.
+   * Make things that will show in a place later (not in its scene yet, or hidden) ready on the GPU as that place's
+   * picture pipeline will draw them, with its lights and reflections, so nothing stutters the first time they are
+   * drawn: in turn, in the background (gfx/line.js). preparer(place) gives the function that does it for that place
+   * (it does nothing when we are somewhere else); prepare is the shop's. Returns a promise.
    */
-  const prepare = (...things) => inTurn(() => here === places.shop && ready ? pipeline.prepare(things) : undefined);
+  const preparer = place => (...things) => inTurn(() => here === place && ready ? pipeline.prepare(things) : undefined);
+  const prepare = preparer(places.shop);
 
   // the build screen, wiring mode and the undo button they share with painting; the garage
   const build = createBuild({ game, bench, shop, camera, orbit: places.shop.orbit, hannes, pictures, prepare, modes, row, calm });
@@ -301,6 +311,7 @@ async function boot() {
     explain: () => {
       if (course.active) return course.explain();
       if (here === places.lab) return { level: 'info', key: 'labTip', icon: 'robot' };
+      if (here === places.ring) return { level: 'info', key: 'fightTip', icon: 'boxing' };
       if (here === places.theatre) return { level: 'info', key: 'theatreTip', icon: 'theatre' };
       if (here !== places.shop) return { level: 'info', key: 'driveTip', icon: 'wheel' };
       if (modes.now === 'build') return build.explain();
@@ -438,6 +449,31 @@ async function boot() {
   }
 
   /**
+   * Build the ring and a fight with his robot (the first time he presses "Bardagi"). Returns the place, or null if it
+   * can't open (RA-F01 or RA-G03 is logged).
+   */
+  async function openRing() {
+    const physics = await loadPhysics();
+    if (!physics) return null;
+    try {
+      const ring = await inTurn(() => createRing(renderer));
+      rooms.push(ring.relight);
+      const orbit = createOrbit(camera, renderer.domElement, ring.view);
+      orbit.onPhone(onPhone());
+      const place = {
+        ...ring, look: LOOK.ring, orbit, physics, drive: null, later: () => [...ring.hidden, ...(place.drive?.later() ?? [])],
+        /** A fight with robotData (his robot); the fights fought and won are kept in the save. */
+        start: robotData => createFight({
+          ring, physics, robotData, hannes, orbit, camera, pictures, calm, prepare: preparer(place), level: () => SHOW_LEVEL[quality.tier.name] ?? 2,
+          onBack: () => go('shop'), record: game.state.fights, persist: () => game.persist(),
+        }),
+      };
+      await freshDrive(place);
+      return place;
+    } catch (e) { RA.report('RA-G03', 'ring', e); return null; }
+  }
+
+  /**
    * Build the theatre and its physics (the first time he taps the theatre button in the lab). Every visit is a new show
    * (fresh): the robots and their programs may have changed since the last. Returns the place, or null if it can't
    * open (RA-F01 or RA-G03 is logged).
@@ -541,7 +577,7 @@ async function boot() {
   }
 
   /**
-   * Go to another place ('shop', 'hall', 'lab' or 'theatre'): cover the screen, swap the scene, camera control, pipeline
+   * Go to another place ('shop', 'hall', 'lab', 'ring' or 'theatre'): cover the screen, swap the scene, camera control, pipeline
    * and buttons, uncover. Taps during the change are ignored. A place that starts anew every visit (fresh: the theatre)
    * ends its session when he leaves it. whileCovered() runs first behind the wipe (a lesson sets its
    * stage there: the robot it lends drives in the hall). Going to where he is only runs it, under the wipe.
@@ -557,7 +593,7 @@ async function boot() {
     await veil(true, T.placeNames[name]);
     modes.close();                           // leaving the shop: painting, building, wiring or the garage closes
     whileCovered?.();                        // (after it: a lesson may open the screen its step needs)
-    places[name] ??= await (name === 'lab' ? openLab() : name === 'theatre' ? openTheatre() : openHall());
+    places[name] ??= await ({ lab: openLab, ring: openRing, theatre: openTheatre }[name] ?? openHall)();
     const next = places[name];
     if (next?.physics) await freshDrive(next);
     if (next) {
@@ -760,6 +796,10 @@ async function boot() {
     hannes.did('pressTest');
     go('hall');
   });
+  // Bardagi: to the ring (built in JavaScript: its words are T.fight's; hidden while a mode or a lesson is open, fight.css)
+  const ringButton = Object.assign(document.createElement('button'), { id: 'ringOpen', innerHTML: `${iconSvg('boxing')}<span>${T.fight.open}</span>` });
+  $('test').after(ringButton);
+  ringButton.addEventListener('click', () => go('ring'));
   document.body.classList.add('ready');
   RA.started();
   startReportHome({ game, diary });                     // the daily report to the owner, if a grown-up turned it on (a little later)

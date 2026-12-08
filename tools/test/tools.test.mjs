@@ -90,10 +90,11 @@ test('the arm buttons move each servo-type part at its own speed to its own end,
   assert.ok(early.table > 0.15 && early.table < early.servo, 'the turntable turns slower');
   r.run(4, down);
   const end = j => j.from + j.dir * j.span;
-  for (const j of r.limbs.joints.arm.filter(x => x.key !== '7:disk')) {
+  for (const j of r.limbs.joints.arm.filter(x => x.key !== '7:disk' && x.key !== '10:plate')) {
     assert.ok(Math.abs(r.angle(j.key) - end(j)) < 0.06, `${j.key} reached its end (${r.angle(j.key).toFixed(3)} of ${end(j).toFixed(3)})`);
   }
   assert.ok(r.angle('7:disk') < -1.9, `the right arm went down past level until its gripper met the floor (${r.angle('7:disk').toFixed(3)})`);
+  assert.ok(r.angle('10:plate') > 1.8, `the flipper plate went down past level until its lip met the floor: a ramp (${r.angle('10:plate').toFixed(3)})`);
 
   // arms up again; the claw buttons open and close the claw and the gripper together (each as far as it goes)
   r.run(2, () => { for (const j of r.limbs.joints.arm) r.limbs.reach('arm', 0, j.key); });

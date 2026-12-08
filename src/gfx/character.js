@@ -17,6 +17,17 @@
        update's `idle`); a touch anywhere on the page stops them at once
        (they ease back in a blink) – and a dozing Syfjaður wakes with a
        start
+     - the swig (a gulp of oil from the crane's can in the ring's corner,
+       src/scenes/swig.js): each personality drinks its own way – Kátur
+       tips its head back and burps, Feiminn turns away to drink and
+       peeks back, Montinn chugs it in one go and flexes, Syfjaður sips
+       so slowly it nods off and wakes with a start. Its move says when
+       the can pours and when it swallows (glug!), so the can, the drops
+       and the sounds keep time with it
+     - moods (MOODS): for a moment the face shows how the robot feels –
+       determined at the ring's bell, happy after a good push, dizzy
+       (its eyes roll round) after a flip, proud or shy as it bows –
+       blended over its own resting face, then back to it
    Purely a picture: it moves only the drawn robot (the group's own
    place, turn and size), never the physics, and the physics never
    waits for it. With calm motion only the face shows (no moves).
@@ -33,6 +44,12 @@ const LOOK = { x: 0.08, y: 0.06 };       // how far the brain's eye pills shift 
 /** sin over a ∈ [a, b]: 0 → 1 → 0 (a bump), 0 outside. */
 const bump = (t, a, b) => (t <= a || t >= b ? 0 : Math.sin(Math.PI * (t - a) / (b - a)));
 
+/** A little swell at each swallow (times `at`, seconds): 0 between them, up to 1 in the middle of one. */
+const gulps = (t, at) => at.reduce((sum, g) => sum + bump(t, g, g + 0.2), 0);
+// when each swig's robot swallows (seconds into its move): Kátur in three big gulps, Feiminn in three quiet ones, Montinn
+// in four quick ones, Syfjaður in two slow sips
+const GLUGS = { gulp: [0.4, 0.7, 1], sneak: [0.75, 1.05, 1.35], chug: [0.3, 0.48, 0.66, 0.84], sip: [0.8, 1.35] };
+
 /**
  * A pose: how the drawn robot is moved from where it stands (lift up, yaw = turn about up – its nose towards its +X –,
  * pitch = nose down, roll, squash = how tall, 1 as built) and its face (lid: a share of its resting lids; smile: added
@@ -46,8 +63,9 @@ const still = () => ({ lift: 0, yaw: 0, pitch: 0, roll: 0, squash: 1, lid: 1, sm
 /**
  * Every move, by name (PERSONALITIES name them): len = how long it lasts in seconds (Infinity: until stopped);
  * say = when (s) the robot says its line in its own voice (sound: another sound instead); pose(t, o, away) fills pose o
- * for time t – away = the way to turn its nose away from the camera (−1 or 1).
- * @type {Record<string, { len: number, say?: number, sound?: string, pose: (t: number, o: Pose, away: number) => void }>}
+ * for time t – away = the way to turn its nose away from the camera (−1 or 1). A swig (src/scenes/swig.js) also says
+ * when the can pours (pour: [from, to] s), when it swallows (glugs: s) and when steam puffs out of it (puff: s).
+ * @type {Record<string, { len: number, say?: number, sound?: string, pour?: [number, number], glugs?: number[], puff?: number, pose: (t: number, o: Pose, away: number) => void }>}
  */
 export const MOVES = {
   // a happy hop: crouch, jump, land with a squash
@@ -181,7 +199,82 @@ export const MOVES = {
       o.lift = 0.2 * bump(t, 1.8, 2.1);
     },
   },
+  // the swigs (src/scenes/swig.js: t = 0 when the can is over its head). Kátur: head back, three big gulps, eyes shut
+  // with joy – then a burp that bounces it (a puff of steam), and a happy hop
+  gulp: {
+    len: 2.2, say: 1.6, sound: 'burp', pour: [0.3, 1.2], glugs: GLUGS.gulp, puff: 1.6,
+    /** Back to drink, swallowing; upright, a burp with a toss of the head, a small hop. */
+    pose(t, o) {
+      const back = smooth(span(t, 0, 0.3)) * (1 - smooth(span(t, 1.2, 1.45)));
+      o.pitch = -0.28 * back - 0.1 * bump(t, 1.55, 1.85);
+      o.squash = 1 + 0.04 * gulps(t, GLUGS.gulp) - 0.1 * bump(t, 1.5, 1.62) + 0.1 * bump(t, 1.58, 1.9);
+      o.lift = 0.22 * bump(t, 1.58, 1.95) + 0.12 * bump(t, 1.95, 2.2);
+      o.lid = 1 - 0.55 * back;
+      o.smile = 0.5 * back + bump(t, 1.5, 2.2);
+    },
+  },
+  // Feiminn: turns away from you to drink, three quiet swallows, then peeks back, pleased, and turns home
+  sneak: {
+    len: 2.3, say: 1.75, pour: [0.6, 1.45], glugs: GLUGS.sneak,
+    /** Away, head back, swallowing; upright, a peek back at the camera, home. */
+    pose(t, o, away) {
+      const turned = easeOut(span(t, 0, 0.35)) * (1 - smooth(span(t, 1.95, 2.3)));
+      const back = smooth(span(t, 0.35, 0.6)) * (1 - smooth(span(t, 1.45, 1.65)));
+      const peek = bump(t, 1.65, 2.05);
+      o.yaw = away * (1.1 * turned - 0.5 * peek * turned);
+      o.pitch = -0.22 * back;
+      o.squash = 1 - 0.06 * turned + 0.03 * gulps(t, GLUGS.sneak);
+      o.lid = 1 - 0.5 * back;
+      o.smile = 0.7 * peek;
+      o.lookX = -away; o.lookY = 0.1; o.looking = peek;
+    },
+  },
+  // Montinn: tips right back and chugs it in four quick gulps, then puffs up and flexes with a wink
+  chug: {
+    len: 2.3, say: 1.95, pour: [0.2, 0.95], glugs: GLUGS.chug,
+    /** Far back, quick swallows; upright and puffed up, a swagger, a wink, settles. */
+    pose(t, o) {
+      const back = smooth(span(t, 0, 0.2)) * (1 - smooth(span(t, 0.95, 1.15)));
+      const proud = smooth(span(t, 1.1, 1.4)) * (1 - smooth(span(t, 2, 2.3)));
+      o.pitch = -0.36 * back - 0.14 * proud;
+      o.squash = 1 + 0.03 * gulps(t, GLUGS.chug) + 0.08 * proud;
+      o.yaw = 0.3 * Math.sin(Math.PI * 2 * span(t, 1.3, 2)) * proud;
+      o.wink = span(t, 1.75, 1.8) * (1 - span(t, 2.05, 2.1));
+      o.lid = 1 - 0.4 * back;
+      o.smile = 0.3 * back + 0.5 * proud;
+    },
+  },
+  // Syfjaður: tips back so slowly, sips twice, its eyes close … it nods off over the can – and jolts awake
+  sip: {
+    len: 2.3, say: 1.97, sound: 'blip', pour: [0.55, 1.5], glugs: GLUGS.sip,
+    /** Slowly back, two sips, lids shut, a nod forward, a jolt up with wide eyes. */
+    pose(t, o) {
+      const back = smooth(span(t, 0, 0.6)) * (1 - smooth(span(t, 1.45, 1.9)));
+      const nod = smooth(span(t, 1.5, 1.95)) * (1 - easeOut(span(t, 1.95, 2.05)));
+      o.pitch = -0.22 * back + 0.22 * nod - 0.12 * bump(t, 1.95, 2.25);
+      o.lid = 1 - 0.85 * smooth(span(t, 0.4, 1.6)) * (1 - span(t, 1.95, 2)) + 0.5 * bump(t, 1.95, 2.3);
+      o.lift = 0.25 * bump(t, 1.95, 2.2);
+      o.squash = 1 + 0.025 * gulps(t, GLUGS.sip) + 0.07 * bump(t, 1.95, 2.2);
+      o.lookY = -1; o.looking = nod;
+    },
+  },
 };
+
+/**
+ * The moods a face can show for a moment (mood()): lid = how open its eyes are (1 wide open), smile, tilt (as in
+ * PERSONALITIES' eyes: − inner ends down, determined or cocky; + outer ends down, worried or shy) and look [x, y] –
+ * or roll: the eyes roll round and round (dizzy).
+ * @type {Record<string, { lid: number, smile: number, tilt: number, look?: [number, number], roll?: boolean }>}
+ */
+export const MOODS = {
+  determined: { lid: 0.55, smile: 0, tilt: -0.3, look: [0, 0] },
+  happy: { lid: 0.9, smile: 1, tilt: 0, look: [0, 0.2] },
+  dizzy: { lid: 0.8, smile: 0, tilt: 0.15, roll: true },
+  proud: { lid: 0.7, smile: 0.6, tilt: -0.15, look: [0, 0.35] },
+  shy: { lid: 0.75, smile: 0.25, tilt: 0.15, look: [0.6, -0.6] },
+};
+const MOOD_EASE = 6;                     // a mood comes and goes in about 1/6 s
+const ROLL = 9;                          // dizzy eyes roll round this fast (radians a second)
 
 const REST = Object.freeze(still());                     // the pose at rest
 const FIELDS = Object.keys(REST);
@@ -194,7 +287,7 @@ if (typeof addEventListener === 'function') addEventListener('pointerdown', () =
  * The character of a built robot, as a picture: its face, its moves (see the top of this file). key = its
  * personality; free = the robot stands where the physics puts it (the test hall: its drawn group is moved about its
  * main body, the way that faces; else about where the group stands now, facing its own +Z – the workshop's pad).
- * Returns { key, moving, set(key, answer, calm), bow(calm), update(dt, idle, calm, eye) }.
+ * Returns { key, moving, set(key, answer, calm), bow(calm), act(move, calm), stop(), mood(name, seconds), update(dt, idle, calm, eye) }.
  * @param {Built} built
  * @param {string} key
  * @param {{ free?: boolean }} [options]
@@ -217,6 +310,7 @@ export function createCharacter(built, key, { free = false } = {}) {
   let quiet = 0, due = p.idle.wait;                      // seconds left alone with no move playing; how many the next idle move waits for
   let blinkAt = 2, clock = 0, moved = true, away = 1;
   let seen = touches;                                    // the touches it has answered
+  let mood = MOODS.happy, moodLeft = 0, moodK = 0;        // the mood on its face, seconds it has left, how much it shows (0–1)
 
   /** He touched something: an idle move stops at once (a dozing robot wakes with a start); the next one waits again. */
   function touch() {
@@ -289,13 +383,18 @@ export function createCharacter(built, key, { free = false } = {}) {
     clock += dt;
     if (clock > blinkAt + BLINK.len) blinkAt = clock + BLINK.gap + (Math.sin(clock * 12.9898) * 0.5 + 0.5) * BLINK.more;
     const blink = clock > blinkAt && clock < blinkAt + BLINK.len ? 0.15 : 1;
-    const lid = Math.max(0.06, p.eyes.lid * pose.lid), smile = Math.min(1, p.eyes.smile + pose.smile);
-    const [restX, restY] = p.eyes.look, lookX = restX + (pose.lookX - restX) * pose.looking, lookY = restY + (pose.lookY - restY) * pose.looking;
+    moodLeft -= dt;
+    moodK += Math.sign((moodLeft > 0 ? 1 : 0) - moodK) * Math.min(Math.abs((moodLeft > 0 ? 1 : 0) - moodK), dt * MOOD_EASE);
+    const k = moodK, own = 1 - k;                         // (the mood's share of the face, and its own resting face's)
+    const lid = Math.max(0.06, (p.eyes.lid * own + mood.lid * k) * pose.lid), smile = Math.min(1, p.eyes.smile * own + mood.smile * k + pose.smile);
+    const tilt = p.eyes.tilt * own + mood.tilt * k;
+    const [wantX, wantY] = mood.roll ? [0.9 * Math.cos(clock * ROLL), 0.9 * Math.sin(clock * ROLL)] : mood.look;
+    const restX = p.eyes.look[0] * own + wantX * k, restY = p.eyes.look[1] * own + wantY * k, lookX = restX + (pose.lookX - restX) * pose.looking, lookY = restY + (pose.lookY - restY) * pose.looking;
     for (const { group, home, pills } of pillGroups) {
       group.scale.y = Math.min(1.25, lid * (1 - 0.35 * smile)) * blink;
       group.position.set(home.x + lookX * LOOK.x, home.y + lookY * LOOK.y + 0.04 * smile, home.z);
       for (const pill of pills) {
-        pill.mesh.rotation.z = pill.turn - pill.side * p.eyes.tilt;
+        pill.mesh.rotation.z = pill.turn - pill.side * tilt;
         pill.mesh.scale.x = 1 - 0.9 * Math.max(0, pose.wink * pill.side);
       }
     }
@@ -326,6 +425,21 @@ export function createCharacter(built, key, { free = false } = {}) {
     },
     /** Its bow, in its own way (its personality's) – with calm motion, none. @param {boolean} [calm] */
     bow(calm = false) { if (!calm) begin(p.bow.move, true); },
+    /**
+     * Play move `name` (one of MOVES: the ring asks for its entrance pose and its taunt) – with calm motion, none.
+     * @param {string} name
+     * @param {boolean} [calm]
+     */
+    act(name, calm = false) { if (!calm && MOVES[name]) begin(name, true); },
+    /** Stop the move playing now (he tapped past a swig): it eases back to rest in a blink. */
+    stop,
+    /**
+     * Show mood `name` (one of MOODS) on its face for `seconds`, then its own face again (calm motion too: a face is no
+     * motion).
+     * @param {string} name
+     * @param {number} seconds
+     */
+    mood(name, seconds) { mood = MOODS[name]; moodLeft = seconds; },
     /**
      * Every frame: dt = seconds; idle = it may move by itself now (nobody touches anything, nothing else needs his eyes);
      * calm = motion is calm (no moves at all); eye = the camera's place in the world (to turn away from it).

@@ -200,6 +200,19 @@ export const ICONS = {
   toolbox: '<path d="M17 13V9.5A2.5 2.5 0 0 1 19.5 7h9A2.5 2.5 0 0 1 31 9.5V13"/><rect x="4" y="13" width="40" height="29" rx="6"/><path d="M4 26h40"/><rect class="f" x="20" y="22" width="8" height="9" rx="2"/>',
   // skip to the next lesson: a fat arrow into a bar
   next: '<path class="f" d="M6 11l20 13L6 37Z"/><path class="f" d="M24 11l14 13-14 13Z"/><rect class="f" x="38" y="10" width="5" height="28" rx="2"/>',
+  // the boxing ring: a platform seen from the front with its four posts and two ropes; a cup for the winner
+  boxing: '<path class="f" d="M3 41l7-7h28l7 7Z"/><path d="M7 37V12M41 37V12M13 32V15M35 32V15"/><path d="M7 19l6-3h22l6 3M7 26l6-3h22l6 3"/><circle class="f" cx="7" cy="10" r="3"/><circle class="f" cx="41" cy="10" r="3"/>',
+  // a championship belt seen from the front (src/arena/belts.js): a strap bending round, a big round plate with a star
+  // and a small plate each side; its colours come from the stylesheet (.belt-<opponent>: --strap, --plate, --jewel)
+  belt: '<path class="f b-strap" d="M2 18.5q22 7 44 0v12q-22 7-44 0Z"/><circle class="f b-plate" cx="8.5" cy="25" r="4.6"/><circle class="f b-plate" cx="39.5" cy="25" r="4.6"/><circle class="f b-plate" cx="24" cy="25" r="13"/><path class="f b-jewel" d="M24 16.5l2.4 5.7 6.1.4-4.7 3.9 1.5 6L24 29.2l-5.3 3.3 1.5-6-4.7-3.9 6.1-.4Z"/>',
+  // the best moment again (the replay's frame): two triangles pointing back, like a tape winding back
+  rewind: '<path class="f" d="M23 11L4 24l19 13ZM44 11L25 24l19 13Z"/>',
+  // the winner photo: a camera with a big lens and a flash on top
+  camera: '<rect x="4" y="14" width="40" height="27" rx="6"/><circle cx="24" cy="27.5" r="8"/><path d="M15 14l3-6h12l3 6"/><circle class="f" cx="37" cy="20.5" r="2"/>',
+  trophy: '<path d="M15 6h18v10a9 9 0 0 1-18 0Z"/><path d="M15 9H8q0 9 8 10M33 9h7q0 9-8 10"/><path class="thick" d="M24 25v8"/><path class="f" d="M15 36h18v6H15Z"/>',
+  // Brynja (the armour wedge): a robot's body seen from the side with a plate sloping from its front down to a round
+  // lip on the floor (Hannes's tip after a flip, src/arena/tips.js)
+  armour: '<path d="M2 44h44"/><rect x="26" y="14" width="16" height="22" rx="4"/><path class="f" d="M27 18L8 38.5a3 3 0 0 0 2 5h17Z"/><circle class="f" cx="35" cy="40" r="4"/>',
   // the lab (src/ui/lab.js): run (a fat triangle), the guess flag on its pole, a speech bubble, and three blocks in a
   // row snapped together with a play mark (the way into the lab)
   play: '<path class="f" d="M13 7.5Q13 5 15.3 6.3L40 21.8Q42.3 24 40 26.2L15.3 41.7Q13 43 13 40.5Z"/>',

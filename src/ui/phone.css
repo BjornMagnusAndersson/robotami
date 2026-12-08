@@ -204,6 +204,7 @@
   .gr-row .gr-ico { width: 36px; height: 36px; }
   #garage .gr-head > #garageMood .gr-ico { width: 50px; height: 50px; }
   .gr-tag .gr-ico { width: 26px; height: 26px; }
+  .gr-belts .gr-ico { width: 30px; height: 30px; margin-bottom: -9px; }
   #robotName .gr-ico { width: 26px; height: 26px; margin-right: 8px; }
   .gr-faces { gap: 8px; }
   .gr-face { min-height: 96px; padding: 6px 2px; font-size: 17px; }
@@ -541,6 +542,59 @@
   .nb-pages { grid-template-columns: 1fr; }
 }
 
+/* The ring on a phone (ui/fight.css): "Bardagi" and "Forrita" stand side by side over Bílskúr as two tiles (Forrita
+   at the edge); in the ring the name plates lie along the bottom
+   (over "Aftur!" when upright), smaller; the way back is a 72 px icon where the wish's star stands in the workshop (the
+   star waits in the ring, as in the test hall); the big words and the banner are smaller */
+@media (orientation: portrait) and (max-width: 600px), (orientation: landscape) and (max-height: 500px) {
+  #ringOpen, #labOpen {
+    bottom: calc(var(--low) + 2 * (var(--row) + 8px)); width: 84px; min-height: var(--row); flex-direction: column; justify-content: center;
+    gap: 0; padding: 2px 4px; font-size: 17px; line-height: 1.1;
+  }
+  #ringOpen { right: calc(var(--edge) + 92px); }
+  #ringOpen .icon { width: 40px; height: 40px; }
+  body[data-place=ring] #wish:not([hidden]) { display: none; }
+  .f-plates { inset: auto auto var(--low) var(--edge); margin: 0; gap: 8px; }
+  .f-plate { min-height: 48px; gap: 6px; padding: 4px 10px; font-size: 18px; }
+  .f-plate .f-face .icon { width: 30px; height: 30px; }
+  .f-wins .icon { width: 22px; height: 22px; }
+  .f-vs .icon { width: 32px; height: 32px; }
+  .f-rounds { inset: auto auto calc(var(--low) + 58px) var(--edge); margin: 0; gap: 12px; }
+  .f-rounds i { width: 28px; height: 28px; border-width: 2px; }
+  .f-rest { width: 112px; height: 112px; margin: -56px 0 0 -56px; }
+  .f-rest::before { inset: 9px; }
+  .f-rest .icon { width: 62px; height: 62px; }
+  .f-big[data-kind=round] { font-size: 72px; }
+  .f-big { font-size: 96px; }
+  .f-big[data-kind=go] { font-size: 64px; }
+  .f-big[data-kind=ko] { font-size: 120px; }
+  .f-big[data-kind=ko]::after { width: 140px; height: 140px; margin: -70px 0 0 -70px; border-width: 6px; }
+  .f-result { top: 22%; padding: 10px 26px 14px; }
+  .f-result b { font-size: 52px; }
+  .f-how { font-size: 20px; }
+  .f-cup .icon { width: 52px; height: 52px; }
+  #again .icon { width: 44px; height: 44px; }
+  #ringBack { width: 72px; min-height: 72px; padding: 0; justify-content: center; }
+  #ringBack span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }   /* icon only; the word stays for screen readers */
+  #ringBack .icon { width: 44px; height: 44px; }
+  .f-title { left: auto; right: var(--edge); bottom: var(--low); margin: 0; padding: 6px 22px 10px; }
+  .f-title .f-name { font-size: 18px; gap: 8px; }
+  .f-title .f-face .icon { width: 30px; height: 30px; }
+  .f-title strong { font-size: 40px; }
+  .f-bubble { font-size: 20px; padding: 4px 12px 6px; }
+  .f-foes { right: var(--edge); bottom: calc(var(--low) + var(--row) + 12px); gap: 8px; }
+  .f-pick { width: 72px; height: 72px; }
+}
+@media (orientation: portrait) and (max-width: 600px) {
+  .f-plates { bottom: calc(var(--low) + var(--row) + 12px); }
+  .f-rounds { bottom: calc(var(--low) + var(--row) + 12px + 58px); }
+  .f-title { left: 0; right: 0; bottom: calc(var(--low) + var(--row) + 76px); margin: 0 auto; }
+  #ringBack { top: calc(var(--top) + 156px); }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  #ringBack { top: var(--top); right: calc(var(--edge) + 160px); }
+  body[data-place=ring] #hannes .h-chip { max-width: calc(100vw - 2 * var(--edge) - 320px); }   /* ends before the way back */
+}
 /* The lab on a phone (ui/lab.css): blocks 72 px, the way back, Forritin mín and the robot home icon tiles like the
    test hall's (the word stays for screen readers), Hreinsa a 72 px circle over the flag. Sideways: ▶, the step button,
    the row and the flag along the bottom, the box three by two on the left over them, the tiles in the top band beside
