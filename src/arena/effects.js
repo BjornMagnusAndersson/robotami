@@ -101,9 +101,9 @@ export const PUNCH = { spinner: 2, flipper: 1.5, claw: 1, scoop: 1, arm: 1.2 };
  *   the other robot for `ticks` steps while the claw closes holds it; a claw may grab again `again` steps after it let go.
  */
 export const FX = {
-  loose: { hold: 2.6, bump: 0.5, sturdy: { flipper: 2, spinner: 2, scoop: 2 }, most: 3 },
-  unplug: { force: 0.9, r: 0.6, pull: 0.9, open: 0.3 },
-  flat: { force: 1.6, grip: 0.4, by: ['flipper', 'spinner', 'arm', 'claw', 'scoop'] },
+  loose: { hold: 3.2, bump: 0.5, sturdy: { flipper: 2, spinner: 2, scoop: 2 }, most: 3 },
+  unplug: { force: 1.1, r: 0.6, pull: 0.9, open: 0.3 },
+  flat: { force: 2, grip: 0.4, by: ['flipper', 'spinner', 'arm', 'claw', 'scoop'] },
   dizzy: { force: 4, spin: 12, calm: 120, slow: 0.3 },
   hot: { push: 0.5, speed: 1, max: 300, cool: 0.5, after: 0.4 },
   lifted: { gap: 0.3, ticks: 18 },
