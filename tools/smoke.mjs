@@ -1459,14 +1459,22 @@ try {
   /** What Hannes says now. */
   const says = () => page.locator('#hannesText').textContent();
   /**
-   * Tap the 3D view over the robot, point by point (only where nothing covers it), until the round menu is open on
-   * part n. Returns true when it is.
+   * Wait until the round menu's buttons have popped in (each grows from nothing in 0.28 s, the later ones after a
+   * delay): until then a point beside the part still shows the canvas, but a tap there lands on a button that has grown
+   * by the time the tap comes – and turns, mirrors or takes off a part the test never meant to touch.
+   */
+  const menuPopped = () => page.waitForFunction(() => document.getElementById('buildMenu').getAnimations({ subtree: true })
+    .every(a => a.effect.getTiming().iterations === Infinity || a.playState !== 'running'), null, { timeout: 5000 });
+  /**
+   * Tap the 3D view over the robot, point by point (only where nothing covers it – and never while a menu is still
+   * popping in), until the round menu is open on part n. Returns true when it is.
    */
   const tapPart = async n => {
     const tray = await page.locator('#build').boundingBox();
     for (let y = 230; y < 660; y += 26) {
       for (let x = tray.x + tray.width + 60; x < 1120; x += 26) {
         if (await built('menu') === String(n)) return true;
+        if (await built('menu') !== null) await menuPopped();
         if (await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.tagName === 'CANVAS', [x, y])) await page.mouse.click(x, y);
       }
     }
@@ -1590,6 +1598,7 @@ try {
   saved = await savedRobot();
   ok(saved.parts.length === 9 && saved.parts.some(p => p.n === clawN && p.part === 'claw') && await built('parts') === '9',
     `undo puts the claw back (saved ${saved.parts.length} parts, claw ${saved.parts.some(p => p.n === clawN)}, built ${await built('parts')})`);
+  ok(!saved.parts.find(p => p.n === 2).turn, 'the taps that look for a part turned nothing else by accident (the brain is as it was)');
 
   // a limit: a second brain is explained, never just refused
   await showTile(page, 'brain');

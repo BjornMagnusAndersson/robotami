@@ -263,6 +263,13 @@ export function createQuality(apply, { device = deviceOf(), pinned = null } = {}
       }
     },
     /**
+     * The game came to another place: its first seconds (shaders being made, the first drawings) say nothing about
+     * how fast this device is, so the measuring starts over, with the start-up seconds ignored again. Without this a
+     * hall that opens with a few hitches looked slow, and the tier stepped down at once – which can make the whole
+     * picture pipeline again (the screen stands still meanwhile).
+     */
+    arrived() { age = sum = count = slowWindows = quick = 0; },
+    /**
      * The graphics ran out of memory (the device was lost) or WebGPU failed to start: the tier below this one becomes
      * the tier and the ceiling of this device, for good. Not applied here: the caller builds the graphics again (or
      * starts again) at the new tier.
