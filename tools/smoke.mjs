@@ -2791,8 +2791,8 @@ try {
     await page.click('#courseOpen');
     await page.click('#course [data-lesson="c7-scale"]');
     await page.click('#lessonGo');
-    await page.waitForSelector('#lessonGuess:not([hidden]) .l-choices button', { timeout: 10000 }).then(() => page.click('#lessonGuess .l-choices button >> nth=0')).catch(() => {});
-    await page.click('#test');
+    await page.locator('#lessonGuess:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+    await page.click('#lessonGuess [data-choice] >> nth=0');            // (the guess card first; then the lesson goes to the hall by itself)
     await settled(page, 'hall');
     const said = key => page.waitForFunction(text => document.querySelector('#hannesText')?.textContent === text, T.lessons['c7-scale'].steps[key], { timeout: 60000 }).then(() => true, () => false);
     ok(await said('moon'), 'c7-scale on a phone: Hannes asks for the Moon');
