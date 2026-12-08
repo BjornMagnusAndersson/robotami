@@ -912,8 +912,8 @@ try {
       .observe(document.getElementById('hannesText'), { childList: true, characterData: true, subtree: true });
   });
   const trayTiles = await page.locator('.ar-tile').evaluateAll(els => els.map(el => { const r = el.getBoundingClientRect(); return { kind: el.dataset.kind, w: r.width, h: r.height }; }));
-  ok(trayTiles.map(t => t.kind).join() === 'crate,pin,ball,cone,ramp,wall' && trayTiles.every(t => t.w >= 72 && t.h >= 72) && await page.locator('#arTray.full').count() === 0,
-    `the tray has a picture of a crate, a pin, a ball, a cone, a ramp and a low wall, each big enough for a finger, and it is not dim (${trayTiles.map(t => t.kind)})`);
+  ok(trayTiles.map(t => t.kind).join() === 'crate,pin,ball,cone,ramp,wall,bin,ring' && trayTiles.every(t => t.w >= 72 && t.h >= 72) && await page.locator('#arTray.full').count() === 0,
+    `the tray has a picture of a crate, a pin, a ball, a cone, a ramp, a low wall, a bin and a ring, each big enough for a finger, and it is not dim (${trayTiles.map(t => t.kind)})`);
   /** The saved hall's added things (ids that start with new-). */
   const added = async () => ((await hallSaved()) ?? []).filter(p => p.id.startsWith('new-'));
   /** The centre of tray tile `kind` on the screen. */
@@ -972,8 +972,20 @@ try {
   ok(JSON.stringify(await hallSaved()) === hallOne, 'the first course has his first hall again');
   const courses = await page.evaluate(k => JSON.parse(localStorage.getItem(k)).hall, KEY);
   ok(courses.course === 0 && courses.courses.length === 3 && JSON.stringify(courses.courses[0]) === hallOne && courses.courses[1]?.some(p => p.id === 'new-crate-1'), 'the save keeps the three courses');
+  // bins and rings (the throwing corner's targets): on the third course (a hall as built) a bin dragged from the tray and a
+  // ring tap-tapped onto a square are his – saved as new-bin-1 and new-ring-1, drawn on the course's picture – and Raða
+  // aftur takes them away again
+  await page.locator('.ar-course[data-course="2"]').click();
+  await page.waitForTimeout(500);
+  await dragProp(await tileAt('bin'), [300, 420]);
+  await page.mouse.click(...await tileAt('ring'));
+  await page.mouse.click(560, 420);
+  const targets = await fromSave(page, added, v => v.some(p => p.id === 'new-bin-1') && v.some(p => p.id === 'new-ring-1'));
+  ok(targets.some(p => p.id === 'new-bin-1') && targets.some(p => p.id === 'new-ring-1'), `a bin dragged from the tray and a ring tapped onto a square are in his hall, saved (${JSON.stringify(targets)})`);
+  ok(await page.locator('.ar-course[data-course="2"] .m-bin').count() === 1 && await page.locator('.ar-course[data-course="2"] .m-ring').count() === 1, 'and the picture of the third course shows them from above');
   await page.click('#arDone');
   await page.waitForTimeout(800);
+  await hold(page, 'up', 600);
   ok(await page.locator('#drive [data-hold=up]').isVisible() && (await codes(page)).length === 0 && consoleErrors(page).length === 0,
     `and he drives in it: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
   await page.click('#back');

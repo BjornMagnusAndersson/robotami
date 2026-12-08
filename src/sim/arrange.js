@@ -24,8 +24,12 @@
    hall as built (src/scenes/testdrive.js).
    He also adds props from the tray (part 2): LAYOUT.arrange.spares are
    the props he can add – spare crates, pins, balls and cones (loose
-   toys that wait out of the world, LAYOUT.spares) and ramps and low
-   walls (fixed shapes made when he adds one). A spare is in the hall
+   toys that wait out of the world, LAYOUT.spares), ramps and low
+   walls (fixed shapes made when he adds one), and the throwing
+   corner's kinds of target: bins (walls, like the corner's) and floor
+   rings (a mark, no body) – a ball that lands in his bin or ring
+   counts just as in the corner (hallFor gives the targets to
+   src/sim/throw.js). A spare is in the hall
    only when his list has it; taking it out frees its place for the next.
    How much hall there is room for depends on the quality tier (see
    EXTRA): a moving toy weighs more than a fixed one. Up to three
@@ -92,7 +96,7 @@ function toyHalf(toy) {
  */
 export function propTable(layout) {
   const made = [...layout.arrange.props, ...(layout.arrange.spares ?? []).map(p => ({ ...p, spare: true }))];
-  return made.map(({ id, kind, toys = [], statics = [], shapes = [], spare = false }) => {
+  return made.map(({ id, kind, toys = [], statics = [], shapes = [], target = null, spare = false }) => {
     const lo = [Infinity, Infinity], hi = [-Infinity, -Infinity];
     /** Make the box reach round a floor box of middle (x, z) and half size (hx, hz). */
     const take = (x, z, hx, hz) => {
@@ -103,10 +107,15 @@ export function propTable(layout) {
     for (const s of [...statics.map(i => layout.statics[i]), ...shapes]) {
       // (a lump's points under the floor don't count: a ramp's shapes reach on under it past its feet)
       if (s.points) for (const [x, y, z] of s.points) { if (y >= 0) take(x, z, 0, 0); }
-      else take(s.pos[0], s.pos[2], s.size[0] / 2, s.size[2] / 2);
+      else {
+        // (a box turned about the up axis – a bin's walls – takes the floor its turned corners reach)
+        const c = Math.abs(Math.cos(s.rot[1])), n = Math.abs(Math.sin(s.rot[1]));
+        take(s.pos[0], s.pos[2], (s.size[0] * c + s.size[2] * n) / 2, (s.size[0] * n + s.size[2] * c) / 2);
+      }
     }
+    if (target && !shapes.length) take(0, 0, target.r, target.r);   // (a floor ring has no body: it takes the floor it lights)
     const pivot = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2], half = [(hi[0] - lo[0]) / 2, (hi[1] - lo[1]) / 2];
-    return { id, kind, spare, toys, statics, shapes, pivot, half, home: /** @type {[number, number]} */ ([Math.round(pivot[0] / SQUARE), Math.round(pivot[1] / SQUARE)]) };
+    return { id, kind, spare, toys, statics, shapes, target, pivot, half, home: /** @type {[number, number]} */ ([Math.round(pivot[0] / SQUARE), Math.round(pivot[1] / SQUARE)]) };
   });
 }
 
@@ -195,12 +204,13 @@ function movedStatic(entry, shape, centre, turn) {
  * where he put them, the ones he took away are gone (their toys `gone`: put away, not drawn), every other thing is the
  * hall's own (the very same objects). Returns { statics, toys } in the hall's order (the toys keep their places in the
  * list, so their pictures and a lesson's toy numbers stay right). The spares he added are there too: their toys come after
- * the hall's own (all of them, the ones he didn't add `gone`), their fixed shapes after the hall's.
- * @param {{ toys: any[], spares?: any[], statics: any[], arrange: any }} layout
+ * the hall's own (all of them, the ones he didn't add `gone`), their fixed shapes after the hall's; `throwing` is the
+ * throwing corner with his bins and rings (throwingFor).
+ * @param {{ toys: any[], spares?: any[], statics: any[], throwing: any, arrange: any }} layout
  * @param {Prop[] | null} props
  */
 export function hallFor(layout, props) {
-  if (!props) return { statics: layout.statics, toys: layout.toys };
+  if (!props) return { statics: layout.statics, toys: layout.toys, throwing: layout.throwing };
   const table = propTable(layout), added = table.filter(e => e.spare && props.some(p => p.id === e.id));
   const toys = [...layout.toys, ...(added.some(e => e.toys.length) ? layout.spares.map(t => ({ ...t, gone: true })) : [])];
   const statics = [...layout.statics], dropped = new Set();
@@ -216,7 +226,24 @@ export function hallFor(layout, props) {
       for (const shape of entry.shapes) statics.push(movedStatic(entry, shape, centre, turn));
     }
   }
-  return { statics: statics.filter((_, i) => !dropped.has(i)), toys };
+  return { statics: statics.filter((_, i) => !dropped.has(i)), toys, throwing: throwingFor(layout, table, props) };
+}
+
+/**
+ * The throwing corner's targets with the bins and floor rings he added (the same scoring as the corner's own: src/sim/
+ * throw.js): the hall's own first, then a slot for every spare bin and ring in the table's order – one he hasn't added is
+ * a target of no size (r 0: nothing lands in it), so a slot's number is the same in the world and in its picture.
+ * @param {{ throwing: any }} layout
+ * @param {ReturnType<typeof propTable>} table
+ * @param {Prop[]} props
+ */
+function throwingFor(layout, table, props) {
+  const lists = { bin: [...layout.throwing.bins], ring: [...layout.throwing.rings] };
+  for (const entry of table.filter(e => e.spare && e.target)) {
+    const prop = props.find(p => p.id === entry.id);
+    lists[entry.kind].push(prop ? { at: placeOf(entry, prop).centre, ...entry.target } : { at: [0, 0], r: 0, h: 0 });
+  }
+  return { ...layout.throwing, bins: lists.bin, rings: lists.ring };
 }
 
 /**
@@ -258,7 +285,7 @@ export function sameHall(a, b) {
 }
 
 /** What a prop weighs in the hall's load: each loose toy it is made of counts WEIGHT.moving, a fixed prop WEIGHT.fixed. */
-export const weightOf = entry => entry.toys.length * WEIGHT.moving + (entry.statics.length || entry.shapes.length ? WEIGHT.fixed : 0);
+export const weightOf = entry => entry.toys.length * WEIGHT.moving + (entry.statics.length || entry.shapes.length || entry.target ? WEIGHT.fixed : 0);
 
 /** The load of a hall: what its props weigh together (a prop this version doesn't know weighs nothing). */
 export const loadOf = (table, props) => props.reduce((sum, p) => { const entry = table.find(e => e.id === p.id); return sum + (entry ? weightOf(entry) : 0); }, 0);
@@ -423,4 +450,4 @@ export function createArrangement(table, blocked, props, tier = () => 'ultra') {
 }
 
 /** @typedef {HallProp} Prop */
-/** @typedef {{ id: string, kind: string, toys?: number[], statics?: number[], shapes?: any[], spare?: boolean }} PropMade */
+/** @typedef {{ id: string, kind: string, toys?: number[], statics?: number[], shapes?: any[], target?: { r: number, h?: number } | null, spare?: boolean }} PropMade */
