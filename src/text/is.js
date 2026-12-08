@@ -858,7 +858,7 @@ export const T = {
       steps: {
         spot: 'Hvað er ólíkt? Ýttu á það!',          // CHECK  "what is different? tap it!" (the card with the two set-ups: two rows differ)
         first: 'Fyrst létt og hratt. Ýttu á örina!', // CHECK  "first light and fast. tap the arrow!" (the robot drives itself to Hannes's line)
-        heavy: 'Rafhlöður komnar á! Ýttu á Prófa.',  // CHECK  "batteries are on! tap Prófa." (the same robot with two more battery boxes)
+        heavy: 'Ég setti rafhlöður á! Ýttu á Prófa.', // CHECK  "I put batteries on! tap Prófa." (the same robot with two more battery boxes)
         second: 'Eins, bara þyngri. Ýttu á örina!',  // CHECK  "the same, only heavier. tap the arrow!"
         slow: 'Nú bara hægt! Ýttu á snigilinn.',     // CHECK  "now only slow! tap the snail." (the speed switch)
         third: 'Þungur og hægur. Ýttu á örina!',     // CHECK  "heavy and slow. tap the arrow!"
@@ -868,7 +868,7 @@ export const T = {
       },
       done: 'Breyttu bara einu í einu!',             // CHECK  "change just one thing at a time!"
       results: {                                    // what Hannes says instead when the speed turned out to be it
-        speed: 'Það var hraðinn! Ég hafði rangt fyrir mér!', // CHECK  "it was the speed! I was wrong!" (Hannes's mistake: funny)
+        speed: 'Það var hraðinn! Ég hafði rangt!',     // CHECK  "it was the speed! I was wrong!" (Hannes's mistake: funny)
       },
       why: ['Breytum bara einu í einu.', 'Annars vitum við ekki hvað virkaði.'], // CHECK  "let's change just one thing at a time" · "otherwise we don't know what worked"
       word: 'breyta',                               // CHECK  "a variable – something you change"

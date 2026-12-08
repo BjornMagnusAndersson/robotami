@@ -19,7 +19,7 @@ const ghostLook = () => (material ??= new MeshBasicNodeMaterial({ color: 0x8ff0f
  * The ghost's picture in `scene`: set(run) draws the robot of a run (src/sim/ghost.js past: the saved robot) – or nothing for
  * none – and place() puts its pieces between two steps of that run. report: where a drawing error goes (RA.report).
  * @param {import('three/webgpu').Object3D} scene
- * @param {(code: string, detail: string, err: unknown) => void} report
+ * @param {Parameters<typeof buildRobot>[1]} report
  */
 export function createGhostDraw(scene, report) {
   /** @type {Built | null} */

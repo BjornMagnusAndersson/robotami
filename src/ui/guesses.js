@@ -336,11 +336,11 @@ export const pictureSvg = inside => `<svg class="l-pic" viewBox="0 0 100 80" ari
 
 // Sanngjörn prófun's set-ups card, on a 200 × 124 grid: two set-ups side by side (the left in the middle of the left half, the
 // right in the middle of the right half) in rows – the robot, its extra batteries, its speed – and under them the pins each knocked
-const SETUP = { left: 50, right: 150, rows: [['robot', 2], ['weight', 32], ['speed', 62]], row: 28, pins: 96 };
-/** What each row draws for a set-up (its middle at cx, the row's top at y): the robot, two battery boxes (filled when on, a dashed outline when not), the snail or the hare. */
+const SETUP = { left: 50, right: 150, rows: [{ key: 'robot', y: 2 }, { key: 'weight', y: 32 }, { key: 'speed', y: 62 }], row: 28, pins: 96 };
+/** What each row draws for a set-up (its middle at cx, the row's top at y): the robot, two battery boxes (filled when on, a faint outline when not), the snail or the hare. */
 const SETUP_ROWS = {
   robot: (cx, y) => `<g transform="translate(${cx - 18.7} ${y - 13.5}) scale(.55)">${CAR}</g>`,
-  weight: (cx, y, on) => [-17, 3].map(dx => `<g class="${on ? '' : 'dash dim'}" transform="translate(${cx + dx} ${y + 5}) scale(.9)">${THINGS.battery}</g>`).join(''),
+  weight: (cx, y, on) => [-17, 3].map(dx => `<g class="${on ? '' : 'dim'}" transform="translate(${cx + dx} ${y + 5}) scale(.9)">${THINGS.battery}</g>`).join(''),
   speed: (cx, y, on) => `<g transform="translate(${cx - 14} ${y}) scale(.58)">${ICONS[on ? 'fast' : 'slow']}</g>`,
 };
 
@@ -355,12 +355,12 @@ const SETUP_ROWS = {
  */
 export function setupsSvg(pins, { tappable = false, lit = [], same = [] } = {}) {
   const { left, right, rows, row } = SETUP;
-  const strips = rows.map(([key, y]) => {
+  const strips = rows.map(({ key, y }) => {
     const on = key === 'robot' ? [false, false] : [false, true];
     const state = lit.includes(key) ? ' on' : same.includes(key) ? ' same' : '';
     return `<g class="row${state}"${tappable ? ` data-row="${key}"` : ''}><rect class="hit" x="2" y="${y}" width="196" height="${row}" rx="6"/>${SETUP_ROWS[key](left, y, on[0])}${SETUP_ROWS[key](right, y, on[1])}<path class="eq" d="M92 ${y + 10}h16M92 ${y + 18}h16"/></g>`;
   }).join('');
   const knocked = [left, right].map((cx, side) => Array.from({ length: 10 }, (_, i) =>
-    `<g class="${i < pins[side] ? 'gold solid' : 'dim'}" transform="translate(${cx - 43 + i * 8.6} ${SETUP.pins}) scale(.55)">${THINGS.pin}</g>`).join('')).join('');
+    `<g class="${i < pins[side] ? 'gold solid' : 'dim'}" transform="translate(${cx - 46 + i * 9.4} ${SETUP.pins}) scale(.66)">${THINGS.pin}</g>`).join('')).join('');
   return `<svg class="l-pic l-sets" viewBox="0 0 200 124" aria-hidden="true"><path class="dash dim" d="M100 2v120"/>${strips}${knocked}</svg>`;
 }

@@ -274,7 +274,7 @@ const ANIMS = {
     <g transform="translate(26 80) scale(.75)"><g class="w-s1">${ICONS.slow}</g><g class="w-s2">${ICONS.fast}</g></g>
     <g transform="translate(124 80) scale(.75)">${ICONS.fast}</g>
     <rect class="gold w-glow w-g2" x="18" y="76" width="64" height="40" rx="8"/><rect class="gold w-glow w-g2" x="116" y="76" width="64" height="40" rx="8"/>
-    <path class="gold f w-ok" d="M100 56l7 16 17 1-13 11 4 17-15-9-15 9 4-17-13-11 17-1Z" transform="translate(-4 -34) scale(.9)"/>`,
+    <path class="gold f w-ok" d="M100 34l7 16 17 1-13 11 4 17-15-9-15 9 4-17-13-11 17-1Z" transform="translate(100 66) scale(.75) translate(-100 -56)"/>`,
   // two bins and a pile of balls dealt out one by one, a ball to each bin in turn: both bins end with the same (LEARNING 70)
   deal: `${[22, 112].map(x => `<path d="M${x} 44v54q0 10 10 10h46q10 0 10-10V44"/>`).join('')}${[[44, 98], [136, 98], [66, 98], [158, 98], [55, 78], [147, 78]]
     .map(([x, y], i) => `<circle class="gold f w-dealt w-p${i}" cx="${x}" cy="${y}" r="9"/>`).join('')}`,

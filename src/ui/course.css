@@ -120,7 +120,8 @@ body[data-lesson] { --zoom-room: calc(var(--zoom) + 14px + var(--lesson-bar) + 1
 /* Sendillinn's coloured squares (the lab's spots: src/scenes/lab.js) */
 :is(.l-pic, .l-anim) .red { stroke: #ff6a82; } :is(.l-pic, .l-anim) .red.f { fill: #ff2448; }
 :is(.l-pic, .l-anim) .green { stroke: #6dffae; } :is(.l-pic, .l-anim) .green.f { fill: #1fe57a; }
-:is(.l-pic) .dim { opacity: .45; }
+:is(.l-pic) .dim { opacity: .4; }
+.l-sets .row.on .dim { opacity: .8; }
 :is(.l-pic, .l-anim) .blue { stroke: #8eaaff; } :is(.l-pic, .l-anim) .blue.f { fill: #4f88ff; }
 /* the card: drawing, words, Flott – when it is taller than the screen (a notebook page, a phone on its side) the
    drawing gives way first, then the words scroll: Flott, the one way on after a lesson, always stays in sight */

@@ -397,6 +397,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   let { w, bot, hill, limbs, boosters, toys, playground, grab, throwers, range, throws, pens, feats } = hallOf(spawn, 'earth', [], [], true, [], arranged.props);
   const main = built.bodies[0].node;
   const ghostDraw = createGhostDraw(hall.scene, RA.report);   // the ghost of the run before, in a lesson that keeps them
+  const snapshot = () => bot.snapshot();                       // the robot's poses now (for the run a ghost keeps)
   const gadgets = createGadgets(built, jets);
   hall.scene.add(gadgets.group);
   const lights = createRobotLights(built);
@@ -1006,7 +1007,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     landed = tower?.step(!!input.drop) ?? null;
     bot.remember();
     rival?.bot.remember();
-    if (lesson?.ghost) { const v = bot.main.linvel(); ghosts.note(bot.snapshot(), state.autoRun || !!(input.forward || input.turn), Math.hypot(v.x, v.z)); }
+    if (lesson?.ghost) { const v = bot.main.linvel(); ghosts.note(snapshot, state.autoRun || !!(input.forward || input.turn), Math.hypot(v.x, v.z)); }
     noteToys();
 
     if (bot.isWild()) {
@@ -1745,6 +1746,8 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     robotData,
     /** The move its character plays by itself now ('' none: src/gfx/character.js). */
     get moving() { return character.moving; },
+    /** True while the ghost of the run before is drawn (a lesson that keeps them). */
+    get ghosted() { return ghostDraw.shown; },
     /**
      * A lesson watches this visit (src/ui/course.js), or none (null): its toys (the stage's, src/learn/stage.js) are set
      * out where it needs them – every other toy back in its place – its measuring tools set out (the tilt table too), the squares meter

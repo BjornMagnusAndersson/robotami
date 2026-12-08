@@ -41,10 +41,10 @@ export function createGhosts() {
     },
 
     /**
-     * After a physics step: note the robot's poses (a copy: createPoses' snapshot) once it has been told to go (`going`),
+     * After a physics step: note the robot's poses (poses() makes the copy – createPoses' snapshot – only when one is kept) once it has been told to go (`going`),
      * and how fast it moves (units a second): a run that lies still for GHOST.rest steps has come to its end (its steps
      * are still counted, so the ghost's own run plays on to its end).
-     * @param {Float32Array} poses
+     * @param {() => Float32Array} poses
      * @param {boolean} going
      * @param {number} speed
      */
@@ -52,7 +52,7 @@ export function createGhosts() {
       if (!now || (!going && !now.steps)) return;
       now.steps++;
       if (now.ended) return;
-      if (now.frames.length < GHOST.most) now.frames.push(poses);
+      if (now.frames.length < GHOST.most) now.frames.push(poses());
       now.still = speed < GHOST.still ? now.still + 1 : 0;
       now.ended = now.still >= GHOST.rest && now.frames.length > GHOST.rest;
     },

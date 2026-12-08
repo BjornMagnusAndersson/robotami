@@ -184,7 +184,7 @@ export function createSession({ game, bench, say, onStep = () => {}, onDone = ()
         id, get toys() { return played.toys; }, tools, start, share, seesaw, finish: finish && { seconds: finish, pick }, line, rival, flag: played.flag,
         ghost: !!played.record.stage.ghost,   // the hall keeps each run as a faint ghost beside the next (the stage's `ghost`)
         /** Where Hannes lets the robot go by himself (the open step's `x` or `z` line, when it asks for him to): the arrows count no more past it. */
-        get letGo() { const d = played.step?.done; return d?.auto ? { axis: d.z === undefined ? 'fx' : 'fz', at: d.z ?? d.x } : null; },
+        get letGo() { const d = played.step?.done; return d?.auto ? { axis: /** @type {'fx' | 'fz'} */ (d.z === undefined ? 'fx' : 'fz'), at: d.z ?? d.x } : null; },
         get program() { return played.record.steps.slice(0, played.index + 1).findLast(s => s.row)?.row ?? null; },
         see: look => lesson?.see(look), again: () => lesson?.again(), course: line => lesson?.course(line), planted: at => lesson?.planted(at),
       };
