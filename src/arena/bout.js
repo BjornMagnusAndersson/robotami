@@ -516,7 +516,6 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
     step() {
       const fightTick = state.tick - BOUT.count;
       events.length = 0;
-      if (fightTick === 0) lineUp();
       for (let i = 0; i < 2; i++) {
         orders[i] = idle;
         if (result) orders[i] = after(i);
@@ -547,6 +546,7 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
       }
       announcer.step(state.tick, events, result ? [] : sights, hits.some(h => h.hard));
       state.tick++;
+      if (state.tick === BOUT.count) lineUp();                     // (the countdown is over: the bell)
       return hits;
     },
     /**

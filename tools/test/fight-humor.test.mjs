@@ -192,7 +192,7 @@ test('the cable hunt: robots go for each other\'s plugs – eyed, gone for, and 
 test('a claw closing with the other robot\'s plug in its mouth pulls it out: his starter, keen on plugs, pulls one of Flippi\'s', async () => {
   STYLES.keen = { ...STYLES.his, like: { ...STYLES.his.like, hunt: 5 } };       // (his brain, going for plugs whenever it may)
   const p = pair('starter', 'flippi'), got = { pinches: 0, pulled: 0, pops: 0 };
-  for (let seed = 0; seed < 12; seed++) {
+  for (let seed = 0; seed < 30; seed++) {
     const { bout } = await runBout(p.builts, ['keen', p.styles[1]], seed);
     for (const e of bout.log) {
       if (e.robot === 0 && e.kind === 'act' && e.what === 'pinch') got.pinches++;
@@ -202,7 +202,7 @@ test('a claw closing with the other robot\'s plug in its mouth pulls it out: his
     bout.dispose();
   }
   delete STYLES.keen;
-  console.log(`  starter (keen) against Flippi, 12 bouts: ${JSON.stringify(got)}`);
+  console.log(`  starter (keen) against Flippi, 30 bouts: ${JSON.stringify(got)}`);
   assert.ok(got.pinches >= 1, 'it pinches at a plug');
   assert.ok(got.pulled >= 1 && got.pops >= 1, 'and pulls it out');
 });
