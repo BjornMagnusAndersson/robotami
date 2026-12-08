@@ -59,7 +59,7 @@ export function buildHall({ physics, hall, built, at, jets, report, planet = 'ea
   const playground = createPlayground(hall.playground, toys.list.find(e => e.toy.hinge));   // the seesaw and the ice
   const grab = createGrab(w, bot, built, limbs, toys.list);   // what each tool (a claw, a gripper) can reach and holds
   // throwing: the robot's throwing arms (it starts with a ball in every cup) and the throwing corner's targets
-  const throwers = createThrowers(w, bot, built, toys.list, grab.holds), range = createRange(hall.throwing, toys.list, grab.holds, throwers.byCup, share.length ? { keep: share, home: hall.sharing.heap } : undefined);
+  const throwers = createThrowers(w, bot, built, toys.list, grab.holds), range = createRange(course.throwing,toys.list, grab.holds, throwers.byCup, share.length ? { keep: share, home: hall.sharing.heap } : undefined);
   throwers.fill();
   const throws = { released: 0, landed: range.landed, hits: range.hits, bins: range.inBins };   // what the throwing did on a step (a lesson's look reads it)
   const pens = createPens(w, bot, built, STEP);        // drawing: the pen arms go down at once, each drawing its own line
