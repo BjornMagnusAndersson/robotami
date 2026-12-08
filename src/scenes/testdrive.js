@@ -459,8 +459,9 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   const lookAtHall = () => createLook({ bot, built, limbs, grab, toys: toys.list, gain: n => power.gains.get(n) ?? 0, table: () => table,
     planet: () => state.planet, weight: () => (scale ? scale.read() : 0), dropped: () => landed, slow: snail, power, light: () => state.light, hill, throws, arm: () => ui.input.arm, rival: () => rival?.at ?? null, seesaw: () => balance.sim });   // (the props, the state and the buttons are made below; read only in steps)
   let look = lookAtHall();
-  /** @type {{ id: string, ghost: boolean, toys: LessonToy[], program: Block[] | null, letGo: { axis: 'fx' | 'fz', at: number } | null, see: (look: HallLook) => void, again: () => void, programOver: () => void } | null} */
+  /** @type {{ id: string, ghost: boolean, ghostFirst: boolean, toys: LessonToy[], program: Block[] | null, letGo: { axis: 'fx' | 'fz', at: number } | null, hand: LessonWatch['hand'], see: (look: HallLook) => void, again: () => void, programOver: () => void } | null} */
   let lesson = null;
+  let handled = -1;                                     // the opening of the lesson's step whose hand work (set up fresh, let the robot drive) was done last
   /** @type {{ i: number, pos: number[], yaw: number }[]} */
   let staged = [];
   /** @type {LessonToy[]} */
@@ -973,6 +974,12 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     if (ui.tapped('letgo') && hill.mark >= 0) { hill.letGo(); play('blip'); }   // the let-go button: the robot held on a mark rolls
     let fling = false;                                                    // …and throws now (not while a program runs: it has no throw block yet)
     state.tick = tick;
+    const hand = lesson?.hand;                                            // Hannes's own part of a step, once its line is said: once per opening
+    if (hand && hand.n !== handled) {
+      handled = hand.n;
+      if (hand.fresh) reset();                                            // (the robot back on the pad, the pins up)
+      if (hand.runs) { setPace(hand.runs.slow); state.autoRun = true; }   // (and he lets it drive to his line by himself, on the snail or the hare)
+    }
     if (pressing || state.dancing) state.used++;
     if (runner.running && !state.dancing && pressing) runner.stop();      // he takes over: his program, or the tidying up after a dance, stops
     if (runner.running) {
@@ -1667,11 +1674,16 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     return state.dancing || state.program || !!(input.forward || input.turn || input.arm || input.claw || input.boost || input.throw || input.tilt || input.drop);
   }
 
-  /** The ghost of the run before, drawn between its two steps for the time this run has been going – to the robot's left, clear of it. @param {number} alpha */
+  /**
+   * The ghost of the run before (a lesson that keeps its first run: that one), drawn between its two steps for the time this run has been going – to the
+   * robot's left, clear of it, with its small tag hung over it. @param {number} alpha
+   */
   function drawGhost(alpha) {
     ghostDraw.set(ghosts.past);
     const at = ghosts.at();
     if (at) ghostDraw.place(at, alpha, home().yaw);
+    const over = at && ghostDraw.over(above);
+    ui.tagGhost(over ? screenPoint(camera, over, spot) : null);
   }
 
   /** Every drawn frame: run the physics steps that are due, draw between them, follow the robot, move the plug rings (while he arranges the hall: only that). */
@@ -1756,6 +1768,15 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     get moving() { return character.moving; },
     /** True while the ghost of the run before is drawn (a lesson that keeps them). */
     get ghosted() { return ghostDraw.shown; },
+    /** Where parts ns (their numbers) are in the hall now, as points: those this robot has (a lesson's pop is where parts come or go). @param {number[]} ns */
+    pointsOf(ns) { return ns.filter(n => partOf.has(n)).map(n => partPoint(n, partOf.get(n).def.sparkPoint, new Vector3())); },
+    /** A pop at these points – sparks, a thump and a chime: a lesson put parts on or took them off the robot in the hall. @param {Vector3[]} points */
+    pop(points) {
+      for (const p of points) hall.fx.sparks(p);
+      play('thump');
+      feel('bump');
+      play('chime');
+    },
     /**
      * A lesson watches this visit (src/ui/course.js), or none (null): its toys (the stage's, src/learn/stage.js) are set
      * out where it needs them – every other toy back in its place – its measuring tools set out (the tilt table too), the squares meter
@@ -1767,8 +1788,9 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
      * @param {Tools} [has]
      * @param {string[]} [won]
      * @param {string[]} [fresh] the prizes he won today: the first time he sees the hall after, each drops in
+     * @param {boolean} [goingOn] the lesson's visit goes on with another robot (a step's ready robot put on in the hall): the speed switch stays as it is
      */
-    async teach(watch, has = {}, won = [], fresh = []) {
+    async teach(watch, has = {}, won = [], fresh = [], goingOn = false) {
       // a paced line (the stopwatch's lesson): his robot test-driven, the line laid where it needs the try's seconds
       const paced = await pacedCourse(watch, built, courseStart).catch(e => { RA.report('RA-F03', 'trial run', e); return null; });
       course = paced ?? hall.finish;
@@ -1776,15 +1798,15 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       watch?.course(paced);
       arranging.close();
       lesson = watch;
-      ghosts.for(watch?.ghost ? watch.id : '');
-      if (watch?.ghost) ghosts.next(robotData); else ghostDraw.set(null);
+      ghosts.for(watch?.ghost ? watch.id : '', watch?.ghostFirst);
+      if (watch?.ghost) ghosts.next(robotData); else { ghostDraw.set(null); ui.tagGhost(null); }
       if ((watch?.id ?? '') !== trailOf) hall.fx.trail.clear();     // the last throws' dots stay from visit to visit of one lesson (or of free play)
       trailOf = watch?.id ?? '';
       deal();
       grab.letGo();
       if (watch) { noteSquares(); feats.reset(); state.noted = 0; }   // a lesson's visit measures from 0 (its check counts the same way)
       lessonStart = watch?.start ? clearAt(hall[watch.start].start) : null;
-      if (watch) slow = false;                                         // a lesson's visit starts on the hare (its steps may switch)
+      if (watch && !goingOn) slow = false;                             // a lesson's visit starts on the hare (its steps may switch) – one that goes on with another robot keeps the switch
       ui.pace(snail(), snailTry);
       prizes = watch ? [] : won;
       sharing = watch?.share ?? [];

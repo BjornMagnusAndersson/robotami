@@ -16,7 +16,9 @@
    lesson sees the balls let go, where they come down, the rings and bins they light and how many lie in each bin (a sharing
    lesson: its bins keep their balls and the balls that miss come home to the heap by the robot). A race has Hannes's car in the
    next lane (src/sim/rival.js): it starts as his robot moves off, and "start again" puts it back. Where Hannes lets the robot go by
-   himself (a step's `auto` let-go: Grip), the arrow counts no more past his line.
+   himself (a step's `auto` let-go: Grip), the arrow counts no more past his line. A step that sets the hall up itself (`fresh`) or lets the
+   robot drive itself (`runs`: Sanngjörn prófun) is served once its line is said, as src/scenes/testdrive.js does; a step that brings another
+   ready robot ends the visit (the game makes a new one on the spot: `stale`) and the next visit goes on with the speed switch where it was.
    The lesson seesaw (Vegasaltið, src/sim/seesaw.js) stands in the hall with Hannes's crates: a tap on a seat puts a crate on, a tap on a
    crate takes one off, a tap on "Stoðir burt!" takes the supports away – only while the gate has them awake and the
    seat is one the lesson opens (src/scenes/seesawrun.js).
@@ -97,16 +99,17 @@ export function setUp(record, { his = starterRobot(), state = null, band = recor
 
 /**
  * A visit to the test hall with the robot on the workbench, the lesson watching: { w, bot, limbs, grab, toys, staged, course,
- * snailTry (the try is driven on the snail), flag (Hannes's flag: { from, at }, or null), look, step(held), run(seconds, held), reset(), leave() }. held: the hold
- * buttons a child has a finger on ({ armDown: 1 } …); only the awake ones count.
+ * snailTry (the try is driven on the snail), flag (Hannes's flag: { from, at }, or null), look, step(held), run(seconds, held), reset(), stale, leave() }. held: the hold
+ * buttons a child has a finger on ({ armDown: 1 } …); only the awake ones count. goingOn: the visit goes on with another robot (a step's ready
+ * robot put on in the hall): the speed switch stays as it was.
  */
-export async function hallVisit(setup) {
+export async function hallVisit(setup, goingOn = false) {
   const { bench, session } = setup;
   const w = await createWorld();
   w.addStatics(LAYOUT.statics);
-  const built = buildRobot(bench.robot, () => {});
+  const robot = bench.robot, built = buildRobot(robot, () => {});
   const watch = session.hall();
-  if (watch) setup.slow = false;                           // a lesson's visit starts on the hare (src/scenes/testdrive.js teach)
+  if (watch && !goingOn) setup.slow = false;               // a lesson's visit starts on the hare (src/scenes/testdrive.js teach)
   // the start pad – or, with the stopwatch out, its course's start, and its stand at the finish line; or, with the drop
   // tower out, in front of it; or the start of the place the lesson names (the bowling lane, the jump ramp); or, with
   // the tilt table or the scale out, on it – as in the game
@@ -162,6 +165,7 @@ export async function hallVisit(setup) {
   const input = { forward: 0, turn: 0, arm: 0, claw: 0, boost: 0, throw: 0, tilt: 0, drop: 0 };
   let tick = 0;
   let autoRun = false;                                    // Hannes's run is on (the arrow was tapped; see step)
+  let handled = -1;                                       // the opening of the step whose hand work was done last (src/scenes/testdrive.js)
   // his programs run as in the hall: firmly, if the wheels have power
   const runner = createRunner({
     /** The robot's main body. */
@@ -174,6 +178,12 @@ export async function hallVisit(setup) {
 
   /** One physics step with the buttons held as given (the test hall's step, src/scenes/testdrive.js): a program, or the buttons. */
   function step(held = {}) {
+    const hand = watch?.hand;                                    // Hannes's own part of the step: set the hall up fresh, let the robot drive
+    if (hand && hand.n !== handled) {
+      handled = hand.n;
+      if (hand.fresh) restart();
+      if (hand.runs) { setup.slow = hand.runs.slow; autoRun = true; }
+    }
     const { forward, turn, arm, claw, tilt, drop } = steer(held, allow.button, input);
     if (runner.running && (forward || turn || arm || claw || tilt || drop)) runner.stop();
     if (hill && (forward || turn)) hill.drive();                 // driving lets a robot held on a mark go
@@ -215,8 +225,29 @@ export async function hallVisit(setup) {
   const hanger = () => (grab.forks[0] ? bot.body(grab.forks[0].key) : bot.main).translation();
   /** The way the robot faces (radians about up; 0 = +z). */
   const heading = () => { const r = bot.main.rotation(); return Math.atan2(2 * (r.w * r.y + r.x * r.z), 1 - 2 * (r.x * r.x + r.y * r.y)); };
-  /** Hold the buttons in `held` for `seconds` (stops once the lesson is done). */
-  const hold = (seconds, held = {}) => { for (let i = 0; i < seconds / STEP && !setup.done; i++) step(held); };
+  /** The robot back on the pad, the lesson's toys set out, the lesson back to the visit's first step (a step that sets itself up: its try anew). */
+  function restart() {
+    autoRun = false;
+    grab.reset();
+    throwers.reset();
+    table?.reset();
+    tower?.reset();
+    runner.stop();
+    bot.reset(spawn.pos, spawn.yaw);
+    rival?.reset();
+    limbs.reset();
+    power.reset();
+    bot.power(power.gains);
+    toys.tidy(staged);
+    range.reset();
+    watch?.again();
+    throwers.fill();
+    if (beam) { beam.remove(); beam = addSeesaw(w, LAYOUT.balance, watch.seesaw); }   // (a new world in the game: Hannes's crates again)
+  }
+  /** True once the lesson has put another robot on the workbench: this visit's robot is the old one (the game makes a new visit). */
+  const stale = () => bench.robot !== robot;
+  /** Hold the buttons in `held` for `seconds` (stops once the lesson is done, or brings another robot). */
+  const hold = (seconds, held = {}) => { for (let i = 0; i < seconds / STEP && !setup.done && !stale(); i++) step(held); };
   /**
    * A child steering by eye: point ref() (what he lines up – the fork, a held crate) towards floor point (x, z) with
    * short taps – a turn while it points well off, a drive when in line (longer while far), a look after each – until
@@ -299,24 +330,11 @@ export async function hallVisit(setup) {
     /** "Start again" (only while it is awake): the robot back on the pad, the lesson's toys set out, the lesson back to the visit's first step. */
     reset() {
       if (!allow.button('reset')) return false;
-      autoRun = false;
-      grab.reset();
-      throwers.reset();
-      table?.reset();
-      tower?.reset();
-      runner.stop();
-      bot.reset(spawn.pos, spawn.yaw);
-      rival?.reset();
-      limbs.reset();
-      power.reset();
-      bot.power(power.gains);
-      toys.tidy(staged);
-      range.reset();
-      watch?.again();
-      throwers.fill();
-      if (beam) { beam.remove(); beam = addSeesaw(w, LAYOUT.balance, watch.seesaw); }   // (a new world in the game: Hannes's crates again)
+      restart();
       return true;
     },
+    /** True once the lesson has put another robot on the workbench. */
+    get stale() { return stale(); },
     /** The lesson seesaw's physics (null without one). */
     get beam() { return beam; },
     /**
@@ -518,7 +536,7 @@ const held = (button, dir) => ({ [KEYS[button][dir > 0 ? 0 : 1]]: 1 });
  * ['fork', k, up] (a child forks the lesson's k-th toy by eye and lifts it: hallVisit scoop) · ['onto', k, near] (carries it over
  * the lesson's k-th toy by eye and sets it down there: hallVisit carry) · ['to', x, z, near] (…over floor point x, z) ·
  * ['throw', s] (a tap on the throw button, then s seconds – 3 unless told – for the ball to fly and come down) ·
- * ['spot', row] (a tap on a row of the set-ups card: Sanngjörn prófun) · ['planet', key] (a tap on the gravity switch) · ['mark', i] (a tap on the hill's mark i, 0 = the lowest) · ['letgo'] (the let-go button) · ['seat', side, seat] (a tap on a seat of
+ * ['planet', key] (a tap on the gravity switch) · ['mark', i] (a tap on the hill's mark i, 0 = the lowest) · ['letgo'] (the let-go button) · ['seat', side, seat] (a tap on a seat of
  * the lesson seesaw: a crate goes on) · ['unseat', side, seat] (a tap on its crates: one comes off) · ['supports', s] ("Stoðir burt!", then s seconds – 3 unless told) · ['program'] (▶ in the hall's program row: the lesson's program runs) ·
  * in the lab LAB_ACTIONS (labVisit act) ·
  * ['lift'] (claw open, arm down, close, arm up) · ['push'] (S6: steer the crate onto the taped line) · ['drive',
@@ -536,6 +554,7 @@ export async function play(setup, script = setup.lesson.record.solve) {
     const was = setup.lab ? 'lab' : setup.hall ? 'hall' : 'shop';
     if (place && place !== 'lab' && setup.lab) { setup.lab.leave(); setup.lab = null; }
     if (place === 'lab' && !setup.lab) setup.lab = await labVisit(setup);
+    if (place === 'hall' && setup.hall?.stale) { leave(); setup.hall = await hallVisit(setup, true); }   // (another ready robot: the game makes a new visit at once)
     if (place === 'hall' && !setup.hall) setup.hall = await hallVisit(setup);
     if (place && place !== 'hall' && setup.hall) leave();
     if (place && (setup.lab ? 'lab' : setup.hall ? 'hall' : 'shop') !== was) setup.probe?.place(place);
@@ -560,7 +579,6 @@ export async function play(setup, script = setup.lesson.record.solve) {
     else if (what === 'swap') change(what, swapPart(robot, args[0], args[1], { may: allow.wire }).robot);
     else if (what === 'gear') { if (allow.act('gear', args[0])) change(what, gearPart(robot, args[0]).robot); else setup.refused.push(what); }
     else if (what === 'undo') { if (!bench.undo()) setup.refused.push(what); }
-    else if (what === 'spot') { if (!setup.lesson.tap(args[0])) setup.refused.push(what); }
     else if (!hall) setup.refused.push(what);            // a hall action in the workshop: there is no such button
     else if (what === 'reset') { if (!hall.reset()) setup.refused.push(what); }
     else if (what === 'program') { if (!hall.program()) setup.refused.push(what); }

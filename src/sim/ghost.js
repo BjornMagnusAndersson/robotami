@@ -22,20 +22,26 @@ export const GHOST = {
  * Ghosts of one lesson's runs. A run is { robot (saved data, to draw the ghost from), frames (poses per step), ended }.
  */
 export function createGhosts() {
-  let lesson = '';
+  let lesson = '', first = false;
   /** @type {{ robot: SavedRobot, frames: Float32Array[], steps: number, still: number, ended: boolean } | null} */
   let past = null, now = null;
   return {
-    /** The lesson that watches the hall now ('' none): another lesson's ghost is forgotten. @param {string} id */
-    for(id) {
+    /**
+     * The lesson that watches the hall now ('' none): another lesson's ghost is forgotten. first: the lesson's first run stays
+     * the ghost beside every later one, instead of the run before each.
+     * @param {string} id
+     * @param {boolean} [keepFirst]
+     */
+    for(id, keepFirst = false) {
+      first = keepFirst;
       if (id === lesson) return;
       lesson = id;
       past = now = null;
     },
 
-    /** A new run begins with this robot (saved data): the run just seen, if it was seen to its end, is the ghost from now on. @param {SavedRobot} robot */
+    /** A new run begins with this robot (saved data): the run just seen, if it was seen to its end, is the ghost from now on (but in a lesson that keeps its first run, only the first). @param {SavedRobot} robot */
     next(robot) {
-      if (now?.ended) past = now;
+      if (now?.ended && !(first && past)) past = now;
       now = { robot, frames: [], steps: 0, still: 0, ended: false };
     },
 

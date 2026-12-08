@@ -135,6 +135,7 @@ export function createLesson({ lesson, band, flag = null, say, onStep = () => {}
   const choices = flag?.choose ?? record.predict?.choose ?? [];   // what his guess card offers (a flag's: picked for this play)
   let phase = /** @type {'hook' | 'guess' | 'step' | 'done'} */ ('hook');
   let index = -1, guess = '', visits = 0, spoiltTold = false, misses = 0, sweeps = 0;
+  let opened = 0, spoken = -1;                           // steps opened so far (each opening its own number) and the opening whose line has been said
   const handed = { list: /** @type {LessonToy[]} */ (NO_TOYS), sweeps: 0, out: /** @type {LessonToy[]} */ (NO_TOYS) };   // the toys last handed to the hall (a sweep hands it a copy)
   const here = { finish: null, flag: null };             // what the hall laid out for this visit (a paced finish line, the flag's spot), read by the checks
   /** @type {Check} */
@@ -142,7 +143,8 @@ export function createLesson({ lesson, band, flag = null, say, onStep = () => {}
   /** @type {string | number} */
   let result = '';                                       // what happened, once done (RESULTS)
   // what the notebook's result is made from (RESULTS): the facts, what the guess's step measured (its first try) and every try
-  const seen = { facts: null, robot: /** @type {SavedRobot | null} */ (null), measured: /** @type {string | number} */ (0), tried: false, tally: /** @type {number[]} */ ([]) };
+  const seen = { facts: null, robot: /** @type {SavedRobot | null} */ (null), measured: /** @type {string | number} */ (0), tried: false, tally: /** @type {number[]} */ ([]), runs: /** @type {{ pins: number, slow: boolean, robot: string, tally: boolean }[]} */ ([]) };
+  let robotKey = record.stage.robot;                     // the ready robot on the pad now (a step may bring another)
 
   /**
    * The text key of one of this lesson's lines: the band's own words when the record has some (`words`, e.g. 'b2':
@@ -154,6 +156,12 @@ export function createLesson({ lesson, band, flag = null, say, onStep = () => {}
     return keys.find(k => k && lineOf(k) !== k) ?? keys[1];
   }
 
+  /** True when the open step is one Hannes does a part of in the hall himself (`fresh`, `runs`). */
+  const hands = () => !!(steps[index].fresh || steps[index].runs);
+
+  /** True when the open step sets the hall up itself: Hannes's part in it (hands), or his ready robot put on (`robot`) – the hall is not the step's until its line is said. */
+  const settingUp = () => hands() || !!steps[index].robot;
+
   /** True when this lesson has line `name` (its band's own, or its own). @param {string} name */
   const has = name => lineOf(key(name)) !== key(name);
 
@@ -163,6 +171,8 @@ export function createLesson({ lesson, band, flag = null, say, onStep = () => {}
   /** Open step i: its check starts fresh; a step with the guess waits for it first. read: a line was just said; back: a try fell short and sent him here. */
   function enter(i, read = false, back = false) {
     index = i;
+    opened++;
+    robotKey = steps[i].robot ?? robotKey;
     check = makeCheck(steps[i].done, here);
     spoiltTold = false;
     phase = steps[i].guess && !guess ? 'guess' : 'step';
@@ -192,6 +202,7 @@ export function createLesson({ lesson, band, flag = null, say, onStep = () => {}
     const step = steps[index];
     if (step.guess && !seen.tried) { seen.measured = check.result; seen.tried = true; }
     if (step.tally) seen.tally.push(+check.result);
+    if (step.mark) seen.runs.push({ pins: +check.result, slow: step.mark.slow, robot: robotKey, tally: !!step.tally });
     if (step.back && (check.short || (step.pass !== undefined && +check.result < step.pass))) {
       misses++;
       if (step.sweep) sweeps++;
@@ -241,6 +252,11 @@ export function createLesson({ lesson, band, flag = null, say, onStep = () => {}
     /** What each try measured (the steps marked `tally`, in order). @returns {number[]} */
     get tally() { return seen.tally; },
     /**
+     * The runs of the steps marked `mark`, in order: the pins each knocked, whether it was on the snail, the ready robot it was (its key)
+     * and whether it is one of the tally's bars – what the guess card draws under the two set-ups and the Hvers vegna card's bars carry.
+     */
+    get runs() { return seen.runs; },
+    /**
      * True when his guess matched what happened: the same choice, or – for a measured result – the result inside the
      * guessed choice's range (false also when there was no guess).
      */
@@ -260,8 +276,21 @@ export function createLesson({ lesson, band, flag = null, say, onStep = () => {}
     /** Hannes says the open step's line, pointing at the one thing to touch (the game calls it once the step's place shows). */
     tellStep() {
       if (phase !== 'step') return;
+      spoken = opened;
       const line = lineNow();
       tell('tip', `steps.${line.say}`, { icon: line.icon ?? steps[index].icon ?? lesson.icon, point: line.point ?? null });
+    },
+
+    /**
+     * What Hannes does with the hall for the open step once he has said its line (a step's `fresh`: the robot back on the pad and
+     * the pins up; its `runs`: he lets the robot drive himself, on the snail or the hare) – or null. `n` is this opening's number:
+     * the hall does each opening's work once.
+     * @returns {{ n: number, fresh: boolean, runs: { slow: boolean } | null } | null}
+     */
+    get hand() {
+      const step = steps[index];
+      if (phase !== 'step' || spoken !== opened || !hands()) return null;
+      return { n: opened, fresh: !!step.fresh, runs: step.runs ?? null };
     },
 
     /** He made his guess (one of the card's choices – a flag's: 'f6'): the step it waited for opens. @param {string} choice */
@@ -270,18 +299,6 @@ export function createLesson({ lesson, band, flag = null, say, onStep = () => {}
       guess = choice;
       phase = 'step';
       onStep(false, false);
-    },
-
-    /**
-     * He tapped a row of the set-ups card (a step with a `card`): the open step's check hears it. Says whether the row
-     * is one of the differences the card hides ('differs') or one that is the same on both sides ('same'); '' when the
-     * open step takes no taps. @param {string} row
-     */
-    tap(row) {
-      if (phase !== 'step' || !check.tap) return '';
-      const kind = check.tap(row);
-      after();
-      return kind;
     },
 
     /**
@@ -328,8 +345,9 @@ export function createLesson({ lesson, band, flag = null, say, onStep = () => {}
      * open one, back to (not past) one that asked for it – and the guess stays made.
      */
     again() {
-      if (phase !== 'step' || steps[index].place !== 'hall') return;
+      if (phase !== 'step' || steps[index].place !== 'hall' || (settingUp() && spoken !== opened)) return;   // (a step that sets the hall up itself: the hall getting ready for it is no start again)
       if (check.again) { check.again(); after(); return; }
+      if (steps[index].fresh) { check = makeCheck(steps[index].done, here); spoiltTold = false; return; }   // (a step that sets the hall up itself: the same step, its try anew)
       let first = index;
       while (first > 0 && steps[first - 1].place === 'hall' && !startsAfresh(steps[first - 1].done)) first--;
       enter(first);
@@ -347,7 +365,7 @@ export function createLesson({ lesson, band, flag = null, say, onStep = () => {}
 
     /** One physics step in the hall or the lab: its look (src/learn/look.js); a spoilt try is told once. @param {HallLook | LabLook} look */
     see(look) {
-      if (phase !== 'step') return;
+      if (phase !== 'step' || (settingUp() && spoken !== opened)) return;   // (a step that sets the hall up itself hears it only once its line is said: the hall is as the last step left it until then)
       check.see(look);
       const step = steps[index], spoilt = typeof step.spoilt === 'string' ? { say: step.spoilt } : step.spoilt;
       if (check.spoilt && spoilt && !spoiltTold) {

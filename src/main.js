@@ -299,7 +299,7 @@ async function boot() {
 
   // the course: the map, the lessons and their cards (a lesson sets its stage behind the wipe, and watches the hall)
   const course = createCourse({
-    game, bench, hannes, modes, build, wiring, here: () => (here === places.shop ? 'shop' : here === places.lab ? 'lab' : 'hall'), go, cover,
+    game, bench, hannes, modes, build, wiring, here: () => (here === places.shop ? 'shop' : here === places.lab ? 'lab' : 'hall'), go, cover, refit,
     hallSpot: (name, out) => places.hall?.drive?.onScreen(name, out) ?? null,
   });
 
@@ -546,6 +546,29 @@ async function boot() {
     place.drive?.dispose();
     place.drive = null;                      // no frames for the old session while the new one is made
     place.drive = await place.start(robotData);
+  }
+
+  /**
+   * A lesson put another of Hannes's ready robots on the workbench while he is in the hall (a step's `robot`: the same robot with
+   * two battery boxes more, or without): under a quick wipe (the old robot's graphics programs go with it, and the new one's are
+   * built again while the screen is covered) the hall gets a drive of it, the lesson still watching and the speed switch as it was –
+   * and, the wipe gone, a pop of sparks marks where parts came or went. He never leaves the hall: the robot stands where it stood.
+   */
+  async function refit() {
+    const place = places.hall, old = place.drive, robot = bench.robot;
+    if (here !== place || old.robotData === robot || moving) return;
+    moving = true;
+    veilAt(1);
+    await veil(true, '');
+    const now = robot.parts.map(p => p.n), was = old.robotData.parts.map(p => p.n);
+    const gone = old.pointsOf(was.filter(n => !now.includes(n)));
+    old.leave();
+    await freshDrive(place);
+    await place.drive.teach(course.hall(), course.kit(), course.won(), course.wonToday(), true);
+    place.drive.enter();
+    await frames(2);
+    await uncover();
+    place.drive.pop([...gone, ...place.drive.pointsOf(now.filter(n => !was.includes(n)))]);
   }
 
   /**

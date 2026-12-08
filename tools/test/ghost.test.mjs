@@ -12,7 +12,7 @@ import { EXAMPLES } from '../../src/learn/stage.js';
 import { SLOW } from '../../src/ui/drive.js';
 import { STEP } from '../../src/sim/world.js';
 import { starterRig } from './rig.mjs';
-import { Object3D, Box3 } from 'three/webgpu';
+import { Object3D, Box3, Vector3 } from 'three/webgpu';
 
 /** A frame of one body at x (the poses createPoses keeps: position, then rotation). */
 const frame = x => Float32Array.from([x, 0, 0, 0, 0, 0, 1]);
@@ -37,6 +37,23 @@ test('a run is kept from the moment the robot is told to go, and is the ghost on
   const last = ghosts.past.frames.length - 1;
   assert.equal(ghosts.at().after, ghosts.past.frames[last], 'a ghost that has gone all the way stays where it ended');
   ghosts.for('another');
+  assert.equal(ghosts.past, null, 'another lesson starts without a ghost');
+});
+
+test('a lesson that keeps its first run: it stays the ghost beside every later run', () => {
+  const ghosts = createGhosts();
+  ghosts.for('lesson', true);
+  const robot = /** @type {any} */ ({ id: 'a' });
+  /** A run of `n` steps that comes to rest, starting from where the poses say. */
+  const run = (at, n) => { ghosts.next(robot); for (let i = 0; i < n; i++) ghosts.note(() => frame(at + i), true, i < n - 100 ? 4 : 0); };
+  run(0, 300);
+  run(1000, 300);
+  assert.equal(ghosts.past.frames[0][0], 0, 'the first run is the ghost beside the second');
+  run(2000, 300);
+  assert.equal(ghosts.past.frames[0][0], 0, 'and beside the third: later runs never take its place');
+  ghosts.for('lesson', true);
+  assert.ok(ghosts.past, 'the same lesson coming back keeps it');
+  ghosts.for('another', true);
   assert.equal(ghosts.past, null, 'another lesson starts without a ghost');
 });
 
@@ -116,10 +133,13 @@ test('the ghost stands beside the robot of the new run with floor between them, 
     const ghost = roomBox(scene), real = roomBox(now.built.group);
     const gap = real.min.x - ghost.max.x;                     // (facing -z, the robot's left is -x)
     assert.ok(gap > 1.2 && gap < 2.5, `${past.id} beside ${robot.id}: ${gap.toFixed(2)} units of floor between the robot and its ghost`);
+    const tag = draw.over(new Vector3());
+    assert.ok(tag && tag.y > ghost.max.y - 1 && tag.x > ghost.min.x && tag.x < ghost.max.x, 'its tag hangs over the ghost');
     let shells = 0;
     scene.traverse(o => { if (/** @type {any} */ (o).isMesh && o.visible && /** @type {any} */ (o).material.colorWrite === false) shells++; });
     assert.ok(shells > 0, 'the ghost draws its depth first, so only its outer shell glows');
     draw.dispose();
+    assert.equal(draw.over(new Vector3()), null, 'no tag without a ghost');
     assert.equal(scene.children.length, 0, 'and it is gone when taken away');
   }
 });

@@ -10,7 +10,11 @@
      awake.
    - A step may bring another of Hannes's ready robots (its `robot`):
      it is lent to the workbench as the step opens (the same robot, its
-     wheels set wide …), so the next try changes one thing.
+     wheels set wide …), so the next try changes one thing. In the hall it is
+     put on right there (src/main.js refit: a quick wipe, a pop of sparks).
+     A step that sets the hall up itself (`fresh`, `runs`, or such a robot)
+     hears the hall only once its line is said, and the hall then does
+     Hannes's part (the lesson's `hand`).
    - Every change on the workbench and every look in the test hall go
      to the lesson; "start again" in the hall takes it back to the
      first step of that visit. A step may set out other toys (its
@@ -184,7 +188,10 @@ export function createSession({ game, bench, say, onStep = () => {}, onDone = ()
       const pick = createRng(`${id}:${game.state.learning.lessons[id]?.t ?? 0}:${++visits}`).next();
       return {
         id, get toys() { return played.toys; }, tools, start, share, seesaw, finish: finish && { seconds: finish, pick }, line, rival, flag: played.flag,
-        ghost: !!played.record.stage.ghost,   // the hall keeps each run as a faint ghost beside the next (the stage's `ghost`)
+        ghost: !!played.record.stage.ghost,   // the hall keeps each run as a faint ghost beside the next (the stage's `ghost`) – or, 'first', the first run beside every later one
+        ghostFirst: played.record.stage.ghost === 'first',
+        /** What Hannes does with the hall for the open step (the lesson's hand: it sets the hall up, lets the robot drive), or null. */
+        get hand() { return played.hand; },
         /** Where Hannes lets the robot go by himself (the open step's `x` or `z` line, when it asks for him to): the arrows count no more past it. */
         get letGo() { const d = played.step?.done; return d?.auto ? { axis: /** @type {'fx' | 'fz'} */ (d.z === undefined ? 'fx' : 'fz'), at: d.z ?? d.x } : null; },
         get program() { return played.record.steps.slice(0, played.index + 1).findLast(s => s.row)?.row ?? null; },

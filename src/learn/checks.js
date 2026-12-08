@@ -72,8 +72,6 @@
                                                      level (result 'levelBeam'); want 'level' – it held level for 2 s (result:
                                                      the crates on right seat `seat`), a tip is a short try
      { check: 'restarted' }                          he pressed "start again" (the toys set out for the next try)
-     { check: 'spotted', rows }                      the set-ups card: he tapped every row of `rows` (what differs; a tap on a row
-                                                     that is the same on both sides only says so)
      { check: 'paced', slow }                        the speed switch is on the snail (slow: true) or the hare
      { check: 'tilted' }                             on the tilt table the robot tipped over and lies still – or
                                                      held all the way to the top (result: the notch it tipped at,
@@ -884,25 +882,6 @@ Object.assign(CHECKS, {
   restarted: () => {
     let done = false;
     return { ...quiet(), get done() { return done; }, /** "Start again": done. */ again() { done = true; } };
-  },
-
-  /**
-   * He looks at two set-ups side by side (the lesson's set-ups card) and taps what is not the same: done once he has
-   * tapped every one of `rows`, the things that differ. A row that is the same on both sides is no mistake – it only
-   * says so ('same') and nothing happens.
-   */
-  spotted: ({ rows }) => {
-    const found = new Set();
-    return {
-      ...quiet(),
-      get done() { return rows.every(row => found.has(row)); },
-      /** A tap on a row: noted when it is one of the differences. */
-      tap(row) {
-        if (!rows.includes(row)) return 'same';
-        found.add(row);
-        return 'differs';
-      },
-    };
   },
 });
 

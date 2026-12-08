@@ -127,6 +127,12 @@ export function labCrates(squares) {
 }
 
 /**
+ * How many battery boxes the ready robot `key` ('example:hannesHeavy') carries (what a lesson's cards draw as its weight).
+ * @param {string} key
+ */
+export const powerBoxes = key => EXAMPLES[key.slice(8)]().parts.filter(p => p.part === 'power-aa').length;
+
+/**
  * Hannes's ready robots for lessons (plain saved-robot data, a fresh copy each time). The key is used by the lesson
  * records ('example:<key>'); nothing of them is saved.
  */
