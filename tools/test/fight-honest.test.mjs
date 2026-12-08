@@ -8,6 +8,8 @@
      scored moment – never an edge it didn't go over; a ring-out's deciding moment is the step the loser went past the edge;
    - his robot keeps using the tools he gave it all fight long: the flipper and every arm (one arm, two arms with a
      flipper, two arms alone), in the first round and the last, and no arm twitches on the spot (it swings all the way);
+   - a part knocked off a robot (a bolted one, or a moving piece like a wheel) lies loose on the canvas and stays there
+     when its robot drives away, and is drawn where it lies however its robot's nodes are placed (the replay, the photo);
    - things happen to the robots that he can see: a piece knocked off, a plug popped out or a flat tyre in most fights of
      his build (the starter robot's claw knocks less: against Krabbi a damage moment comes in only a few fights). */
 import { test } from 'node:test';
@@ -19,6 +21,9 @@ import { createFight, roundSeed } from '../../src/arena/fight-rounds.js';
 import { createBout, BOUT } from '../../src/arena/bout.js';
 import { TOP, HALF, edgeOf } from '../../src/arena/ring.js';
 import { robotByName } from '../fight.mjs';
+import { createFallen } from '../../src/gfx/fallen.js';
+import { pieceOf } from '../../src/parts/build.js';
+import { Box3, Vector3 } from 'three/webgpu';
 
 const FOES = ['kubbur', 'krabbi', 'flippi'];
 const SINK = { under: 0.2, deep: 0.45 };   // units: a piece's middle this far under the canvas, or pressed this deep into it, is sinking
@@ -181,4 +186,40 @@ test('in most fights of his build he sees something happen to a robot: a piece k
     }
   }
   assert.ok(seen >= fights * 0.6, `a damage moment in ${seen} of ${fights} fights`);
+});
+
+test('a part knocked off lies on the canvas and does not follow its robot: a bolted part and a wheel, in physics and as drawn', async () => {
+  const { builts, styles } = pair('flipArm', 'kubbur');
+  const bout = await createBout({ physics, builts, styles, seed: roundSeed(7, 1) });
+  while (bout.phase !== 'fight') bout.step();
+  for (let k = 0; k < 40; k++) bout.step();
+  const mine = bout.bots[0], built = builts[0], battery = 3, wheel = '1:wheelFR';
+  assert.ok(mine.drop(battery), 'a bolted part comes off');
+  assert.ok(mine.shed(wheel), 'a wheel comes off');
+  const vec = v => new Vector3(v.x, v.y, v.z), loose = mine.debris[0].body, free = built.bodies.findIndex(b => b.key === wheel);
+  /** Where the loose part, the wheel that came off and the robot's main body are now. */
+  const where = () => ({ part: vec(loose.worldCom()), wheel: new Vector3().fromArray(mine.pose, free * 7), main: vec(mine.main.translation()) });
+  for (let k = 0; k < 60; k++) bout.step();                                      // (a second: it fell and settled)
+  const rest = where();
+  assert.ok(rest.part.y < TOP + 1.8 && rest.part.y > TOP - 0.1, `the part's middle lies on the canvas (height ${rest.part.y.toFixed(2)} over ${TOP})`);
+  for (let k = 0; k < 120; k++) bout.step();
+  const later = where();
+  assert.ok(later.main.distanceTo(rest.main) > 1.5, `its robot drove away (${later.main.distanceTo(rest.main).toFixed(1)} units)`);
+  assert.ok(later.part.distanceTo(rest.part) < 1, `the part stays where it fell (moved ${later.part.distanceTo(rest.part).toFixed(2)})`);
+  assert.ok(later.wheel.clone().sub(later.main).distanceTo(rest.wheel.clone().sub(rest.main)) > 1, 'the wheel is no longer held at its robot: its place beside the robot changes as the robot drives');
+  // as drawn: the part's drawn group stands where its piece lies, wherever the robot's nodes are put (the replay puts them where they were)
+  const fallen = createFallen(), box = new Box3(), at = new Vector3(), piece = pieceOf(built, built.parts.find(p => p.n === battery));
+  const drawn = () => { built.group.updateWorldMatrix(true, true); return box.setFromObject(piece).getCenter(at).clone(); };
+  const bolted = piece.position.clone();
+  mine.sync(1);
+  fallen.place(built, mine.debris);
+  const first = drawn();
+  assert.ok(first.distanceTo(vec(loose.worldCom())) < 1, `drawn where its piece lies (${first.distanceTo(vec(loose.worldCom())).toFixed(2)} off)`);
+  built.bodies[0].node.position.add(new Vector3(5, 0, 3));                      // (the replay draws the robot somewhere else)
+  assert.ok(drawn().distanceTo(first) > 4, 'with nothing done a part still goes with the node of its robot');
+  fallen.place(built, mine.debris);
+  assert.ok(drawn().distanceTo(first) < 0.05, 'placed again it is back where it lies');
+  fallen.mend();
+  assert.ok(piece.position.distanceTo(bolted) < 1e-4, 'mended: it sits on its robot again');
+  bout.dispose();
 });
