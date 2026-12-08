@@ -898,7 +898,7 @@ export const T = {
       ask: 'Falla allir kubbarnir?',                 // CHECK  "do all the blocks fall?"
       choices: { n6: 'Allir', n3: 'Bara sumir' },    // CHECK  "all" · "only some"
       steps: {
-        down: 'Lækkaðu arminn – bara smá!',         // CHECK  "lower the arm – just a little!" (the claw at the dominoes' height: the drive creeps)
+        down: 'Lækkaðu arminn – hann ýtir kubbunum!', // CHECK  "lower the arm – it pushes the blocks!" (the claw at the dominoes' height: the drive creeps; says why the arm goes down)
         push: 'Keyrðu hægt á fyrsta kubbinn!',      // CHECK  "drive slowly at the first block!"
         near: 'Vélmennið ýtti of langt. Byrjum aftur!', // CHECK  "the robot pushed too far. let's start again!" (it reached a domino the chain hadn't)
       },
@@ -1493,7 +1493,7 @@ export const T = {
         again: 'Kastaðu aftur og berðu saman!',      // CHECK  "throw again and compare!"
       },
       done: 'Meiri kraftur – lengra kast!',          // CHECK  "more power – a longer throw!"
-      why: ['Meiri orka gerir boltann hraðari.', 'Stutt skot þolir sterkt rafmagn.'], // CHECK  "more energy makes the ball faster" · "a short shot can take strong power" (the Kastari is a ⚡1 part: a long drive on the pack runs hot – Orka's lesson)
+      why: ['Meiri orka gerir boltann hraðari.', 'Sterkari rafhlaða, lengra kast!'], // CHECK  "more energy makes the ball faster" · "a stronger battery, a longer throw!" (the 'long drive on the pack runs hot' is Orka's lesson, c9-hot – not said here)
       word: 'hraði',                                // CHECK  "speed"
     },
     'c6-aim': {
@@ -2203,6 +2203,7 @@ export const T = {
       loop: { name: 'Endurtekning', about: 'forritun', lesson: 'Aftur-kubburinn gerir sama verkið mörgum sinnum', then: '', ask: ['„Af hverju er forritið með Aftur styttra?“', 'Ef hann segir að Aftur geri sömu kubbana aftur hefur hann skilið það.'] }, // CHECK
       times: { name: 'Margföldun', about: 'stærðfræði', lesson: 'sama hoppið aftur og aftur er margföldun', then: '', ask: ['„Hvar lendir þú eftir þrjú hopp af tveimur?“', 'Ef hann telur 2, 4, 6 hefur hann skilið það.'] }, // CHECK
       perimeter: { name: 'Ummál', about: 'stærðfræði', lesson: 'leiðin hringinn í kringum form er allar hliðarnar lagðar saman', then: '', ask: ['„Hvað eru margir reitir hringinn um rétthyrninginn?“', 'Ef hann leggur saman allar fjórar hliðarnar hefur hann skilið það.'] }, // CHECK
+      throwPower: { name: 'Sterkari rafhlaða', about: 'rafmagn', lesson: 'sterkari rafhlaða kastar boltanum lengra', then: '', ask: ['„Hvor kastaði lengra – og af hverju?“', 'Ef hann bendir á sterkari rafhlöðuna hefur hann skilið það.'] }, // CHECK
       divide: { name: 'Deiling', about: 'stærðfræði', lesson: 'að skipta jafnt er deiling', then: '', ask: ['„Hvað fær hver karfa marga bolta?“', 'Ef hann segir hvað kemur í hverja körfu hefur hann skilið það.'] }, // CHECK
       lever: { name: 'Vegasalt og jafnvægi', about: 'eðlisfræði', lesson: 'vegasalt er í jafnvægi þegar kassar × sæti er jafnt báðum megin', then: '', ask: ['„Hve marga kassa þurfti á sæti 2?“', 'Ef hann segir að færri kassar langt frá miðjunni vegi jafnt og fleiri nær hefur hann skilið það.'] }, // CHECK
       pivot: { name: 'Snúningsmiðja', about: 'eðlisfræði', lesson: 'vélmenni snýst um miðjuna milli hjólanna', then: '', ask: ['„Af hverju teiknaði fremri penninn eyru?“', 'Ef hann bendir á miðjuna milli hjólanna hefur hann skilið það.'] }, // CHECK

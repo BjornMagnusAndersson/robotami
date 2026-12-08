@@ -255,7 +255,7 @@ export function weekView(book, day, today = day) {
   const all = lines.flatMap((l, i) => (l ? l.ep.map(e => ({ e, d: days[i] })) : []));
   const learned = [], seenIdea = new Set();
   for (const { e, d } of all) {
-    if (!(claim(e) || isLesson(e)) || seenIdea.has(e[0])) continue;
+    if (!(claim(e) || isLesson(e)) || !ofIdea(e) || seenIdea.has(e[0])) continue;   // (a lesson of an idea this version doesn't know says nothing)
     seenIdea.add(e[0]);
     learned.push(fill(R.learnedLine, { lesson: big(R.ideas[e[0]].lesson), day: R.dayShort[weekday(d)], hint: flag(e, 'h') ? R.hintShort : '' }));
   }

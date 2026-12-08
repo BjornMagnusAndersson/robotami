@@ -490,12 +490,14 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
    * card or says the step's line. When the step is somewhere else he goes there at once and reads there (a wait where
    * he stands would be dead time with his buttons asleep; there the next screen shows what the line is about – the
    * unwired port blinking in Víra), after a try that fell short (`back`) for only as long as the floor: he saw it happen.
+   * A guess card needs no wait: the line stays on his chip beside it, and the card is the next thing to read (a ring
+   * counting down before a card that is already the next thing is a wait for no reason).
    * @param {Lesson} lesson
    * @param {boolean} read
    * @param {boolean} back
    */
   function stepped(lesson, read, back) {
-    const step = lesson.step, phase = lesson.phase, toRead = read ? told : null;
+    const step = lesson.step, phase = lesson.phase, toRead = read && phase !== 'guess' ? told : null;
     if (!read) told = null;                // (a step that opened without one: nothing to say again before its line)
     /** Still the same lesson, step and phase (he may have stopped, or the step be done already). */
     const still = () => !ending && session.lesson === lesson && lesson.step === step && lesson.phase === phase;

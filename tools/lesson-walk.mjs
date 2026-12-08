@@ -81,7 +81,7 @@ function makeProbe(title) {
       }
       step = l.step?.say ?? '';
       if (!cur) cur = place;                                  // (the lesson's first place is open under its start wipe)
-      const toRead = read ? told : '';
+      const toRead = read && l.phase !== 'guess' ? told : '';    // (a guess card needs no wait: the line stays beside it)
       if (!read) told = '';
       const leaving = place !== cur;
       row(`step ${l.index + 1}/${l.record.steps.length} [${place}] ${l.phase}${read ? ' (read first)' : ''}${back ? ' (try again)' : ''} -- awake: ${awake(l.allow)}`);

@@ -89,7 +89,7 @@ export const KASTVELIN = [
     solve: [['throw'], ['throw']],
   },
   {
-    id: 'c6-power', chapter: 'kastvelin', tracks: ['P', 'E'], kind: 'experiment', band: 1, areas: [], minutes: 6, idea: 'powerLevel', icon: 'bolt',
+    id: 'c6-power', chapter: 'kastvelin', tracks: ['P', 'E'], kind: 'experiment', band: 1, areas: [], minutes: 6, idea: 'throwPower', icon: 'bolt',
     stage: { robot: 'example:throwerLightning' },
     predict: { choose: ['strong', 'plain'], pictures: 'square', result: 'most' },
     steps: [

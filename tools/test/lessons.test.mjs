@@ -14,6 +14,7 @@ import { starterRobot } from '../../src/parts/starter.js';
 import { readFileSync } from 'node:fs';
 import { PARTS } from '../../src/parts/registry.js';
 import { CHAPTERS, LESSONS, lessonProblems, bandFor, atBand, nextLesson, rewardAfter, station, won, begun } from '../../src/learn/course.js';
+import { IDEAS } from '../../src/core/learn.js';
 import { freshLearning, cleanLearning, finished, isDone, noted } from '../../src/learn/progress.js';
 import { EXAMPLES, lessonRobot, toolSpot, canLift, flagSpot } from '../../src/learn/stage.js';
 import { fromTape, makeCheck } from '../../src/learn/checks.js';
@@ -66,6 +67,7 @@ test('every lesson record is sound: its steps (place, gate, check, line), guess,
     assert.deepEqual(lessonProblems(l, T.lessons), [], l.id);
     assert.ok(l.band >= 1 && l.band <= 2, `${l.id}: written for band 1 or 2`);
     assert.ok(Array.isArray(l.solve) && l.solve.length, `${l.id} has a solve`);
+    assert.ok(Object.hasOwn(IDEAS, l.idea) && T.report.ideas[l.idea]?.lesson, `${l.id}: its idea ${l.idea} is one Námsferill knows and has words for (a finished lesson is told to the parents' report)`);
   }
   for (const c of CHAPTERS) assert.ok(T.lessons.chapters[c.id]?.name && words(T.lessons.chapters[c.id].intro) <= 7, c.id);
   const broken = { ...L('s1-part'), steps: [{ say: 'nope', place: 'garden', allow: { parts: ['no-part'], buttons: ['fly'], sockets: ['left'] }, done: { check: 'magic' } }], levels: {} };
