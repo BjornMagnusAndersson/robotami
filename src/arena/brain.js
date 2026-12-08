@@ -280,10 +280,10 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
   let apart = 0;                                     // steps since they last touched
   // its lifting arm: a servo arm rather than a flipper plate (the flipper has its own tactic; the arm flexes, struggles, gets it up)
   const lifter = mine.arms.find(a => a.lifts && a.id !== 'flipper') ?? mine.arms.find(a => a.lifts);
-  // its hammer arms (servo arms – not a flipper plate, none with a claw on: tactics.js hammers): together when they are all
-  // its lifting arms, else in turn
+  // all its servo arms (not a flipper plate): they swing together when they are all its lifting arms, else in turn
   const arms = hammers(mine), together = arms.length > 1 && mine.arms.every(a => !a.lifts || arms.includes(a));
   let turn = 0;                                      // which of its arms swings now (in turn)
+  const free = arms.filter(a => !mine.claws.some(c => c.servo === a.index));   // its arms with no claw on them (a claw has its own tactics)
   const HANDS = ['bonk', 'hunt', 'grab'];            // the tactics that work its arms themselves
   let strikeUntil = -1;                              // its free arms come down until this step (a blow), then go up again for as long
   /** True when its build can do flourish `f`: a honk needs a horn, a flex a lifting arm, the others driven wheels. */
@@ -619,7 +619,7 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
         // its other arms don't hang about while it flips or pushes: up and ready while they are apart, down on the other
         // robot whenever they touch – a blow with every push (when the tactic isn't moving an arm itself this step)
         if (me.touch && tick >= strikeUntil + LUCHA.blow) strikeUntil = tick + LUCHA.blow;   // (a whole blow down, a whole swing up: never a twitch)
-        if (arms.length && !order.arm && !HANDS.includes(tactic)) armsTo(m, arms, tick < strikeUntil ? Infinity : 0);
+        if (free.length && !order.arm && !HANDS.includes(tactic)) armsTo(m, free, tick < strikeUntil ? Infinity : 0);
       }
       // the last word: near the edge, going out (forwards or backwards) – steer for the middle instead, unless it is
       // shoving the other robot right in front of it

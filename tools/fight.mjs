@@ -21,7 +21,8 @@
                                           against each opponent – show moments a fight by kind, plugs popped on purpose, clinches
    --rounds makes --table, --tourney and --adapt count whole fights (best of three rounds) instead of single bouts.
    A robot is the starter ('starter'), an opponent of the roster (src/arena/roster.js, with its own style) or one of
-   the example builds (tools/builds.mjs BUILDS, e.g. flipperCar); --as=style / --bs=style give it another brain style
+   the example builds (tools/builds.mjs BUILDS, e.g. flipperCar) or a fight build of his (FIGHT_BUILDS: flipArm – the
+   owner's flipper-and-arm four-wheeler of 8 Dec, flipClaw, flipArms, twoArms); --as=style / --bs=style give it another brain style
    (src/arena/brain.js STYLES; the first robot is 'his' unless told). 'name~part' is that robot without that part
    (e.g. krabbi~claw: Krabbi with no claw), 'name@source' that robot on another power source (e.g. flippi@power-pack),
    'name+counter' that robot with a counter built on (ADDS: starter+brynja, kubbur+lod, starter+brynja+lod).
@@ -43,6 +44,46 @@ import { T } from '../src/text/is.js';
 import { tipFor, boutFacts } from '../src/arena/tips.js';
 
 const CAP = BOUT.count + BOUT.fight + 1;               // no bout runs past this many steps
+
+/**
+ * Fight builds of his, for the lab and the fight tests (not example builds for the workshop's tests: the owner's own, as he
+ * built it for the ring – a battery box carrying more than it can hold up – is not a robot the other tests should judge).
+ * @type {Record<string, () => SavedRobot>}
+ */
+export const FIGHT_BUILDS = {
+  /**
+   * The owner's fight build (8 Dec): the ready 4-wheeler with a flipper on its front, the servo arm on Heili's ear and a
+   * Lóð on its back corner (weight at the back).
+   */
+  flipArm: () => ({
+    id: 'flip-arm', v: 1, name: '',
+    parts: [
+      { n: 1, part: 'chassis-car4', paint: { main: 'emerald', metal: 'gunmetal', stripe: { pattern: 'racing', color: 'citrine' } } },
+      { n: 2, part: 'brain', on: [1, 'top'], turn: 0 },
+      { n: 3, part: 'power-aa', on: [1, 'back'], turn: 0 },
+      { n: 4, part: 'flipper', on: [1, 'front'], turn: 0 },
+      { n: 5, part: 'servo-disk', on: [2, 'left'], turn: 3 },
+      { n: 6, part: 'arm-short', on: [5, 'horn'], turn: 0 },
+      { n: 7, part: 'ballast', on: [1, 'top-back-right'], turn: 0 },
+    ],
+    wires: [1, 4, 5].map(to => ({ from: 3, to })),
+  }),
+  /** The owner's fight build with the starter robot's claw on the end of its arm. */
+  flipClaw: () => {
+    const robot = FIGHT_BUILDS.flipArm();
+    return { ...robot, id: 'flip-claw', parts: [...robot.parts, { n: 8, part: 'claw', on: [6, 'end'], turn: 1 }], wires: [...robot.wires, { from: 3, to: 8 }] };
+  },
+  /** The owner's fight build with a second arm on Heili's other ear (two arms and a flipper). */
+  flipArms: () => {
+    const robot = FIGHT_BUILDS.flipArm();
+    return { ...robot, id: 'flip-arms', parts: [...robot.parts, { n: 8, part: 'servo-disk', on: [2, 'right'], turn: 1 }, { n: 9, part: 'arm-short', on: [8, 'horn'], turn: 0 }], wires: [...robot.wires, { from: 3, to: 8 }] };
+  },
+  /** The ready 4-wheeler with an arm on each of Heili's ears and no flipper: two hammers. */
+  twoArms: () => {
+    const robot = FIGHT_BUILDS.flipArms();
+    return { ...robot, id: 'two-arms', parts: robot.parts.filter(p => p.part !== 'flipper'), wires: robot.wires.filter(w => w.to !== 4) };
+  },
+};
 
 /**
  * Watches a bout for clinches (the bout counts them: bout.clinch, src/arena/bout.js – the robots touch and neither has
@@ -96,6 +137,7 @@ export function robotByName(name) {
   if (name === 'starter') return { data: starterRobot(), style: 'his' };
   if (ROSTER[name]) return { data: ROSTER[name].robot(), style: ROSTER[name].style };
   if (BUILDS[name]) return { data: BUILDS[name](), style: 'his' };
+  if (FIGHT_BUILDS[name]) return { data: FIGHT_BUILDS[name](), style: 'his' };
   throw new Error(`no robot called ${name}`);
 }
 

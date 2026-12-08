@@ -120,7 +120,7 @@ test('taunts: after a won exchange a showy robot shows off a moment – away fro
           if (e.kind === 'show' && ['comeon', 'stare', 'angry'].includes(e.what)) since[e.robot] = -1;   // (the "come on!" rock, the stare-down and the angry look are shows of their own)
           if (e.kind !== 'show' || (e.what !== 'taunt' && e.what !== 'crowd')) continue;   // (a taunt, or playing to the crowd)
           why[e.why] = (why[e.why] ?? 0) + 1;
-          if (e.robot === 1) by[foe]++;
+          if (e.robot === 1 && e.what === 'taunt') by[foe]++;              // (its taunts: playing to the crowd comes with what its build can knock over)
           assert.ok(bout.sights[e.robot].edge > SHOW.edge - 0.3, `seed ${seed}: it taunts away from the edge (${bout.sights[e.robot].edge.toFixed(2)})`);
           since[e.robot] = bout.tick;
         }

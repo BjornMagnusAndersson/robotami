@@ -34,7 +34,7 @@
      dash    (boost slam) line it up from afar, back up a little
              (its tell), then boost and ram it
      bonk    (the arm as a hammer, FIGHTS.md §2.4) its servo arms that
-             lift – not a flipper plate, none with a claw on – go all the way up (its tell)
+             lift – not a flipper plate – go all the way up (its tell)
              while it closes in, and once the other robot is under
              them come down hard on its top: a knock there loosens
              bolts, pops a plug, makes a brain dizzy (src/arena/
@@ -215,11 +215,8 @@ function drag(m) {
 /** Robot sheet `s` can drive: it has driven wheels. @param {import('./read.js').Sheet} s */
 const drives = s => s.wheels > 0;
 
-/**
- * Robot sheet `s`'s arms to bonk with: its servo arms that lift something, aren't a flipper plate and carry no claw (a claw
- * has its own tactics – and a claw held up high makes a robot easy to tip over). @param {import('./read.js').Sheet} s
- */
-export const hammers = s => s.arms.filter(a => a.lifts && a.id !== 'flipper' && !s.claws.some(c => c.servo === a.index));
+/** Robot sheet `s`'s arms to bonk with: its servo arms that lift something and aren't a flipper plate. @param {import('./read.js').Sheet} s */
+export const hammers = s => s.arms.filter(a => a.lifts && a.id !== 'flipper');
 
 /**
  * Hold the arm buttons so its arms `list` (of the sheet's arms) walk to `place`: all of them at once with the "every arm"
