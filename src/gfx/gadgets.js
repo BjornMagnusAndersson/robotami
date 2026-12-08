@@ -85,6 +85,23 @@ export function createGadgets(built, jets) {
   const gaze = { x: 0, y: 0 };                           // where the eye screens look now
 
   /**
+   * How a spring's foot (an antenna's, a cape's collar) moved this frame, now that it is at `foot`: its speed (kept in
+   * thing.speed) and, into `shove`, how much that changed per second (none on its first frame). Returns false on its
+   * first frame (there is no speed yet).
+   */
+  function felt(thing, dt) {
+    const fresh = thing.fresh;
+    if (!fresh) {
+      shove.copy(foot).sub(thing.was).divideScalar(dt).sub(thing.speed);               // the change of speed this frame
+      thing.speed.add(shove);
+      shove.divideScalar(dt).clampLength(0, SWAY.push);
+    }
+    thing.was.copy(foot);
+    thing.fresh = false;
+    return !fresh;
+  }
+
+  /**
    * One frame of an antenna's spring: its foot's change of speed pushes its tip the other way, the spring pulls it
    * back, and the drawn piece leans that much about its foot.
    */
@@ -92,10 +109,7 @@ export function createGadgets(built, jets) {
     const { piece } = whip;
     piece.parent.updateWorldMatrix(true, false);
     foot.copy(piece.position).applyMatrix4(piece.parent.matrixWorld);
-    if (!whip.fresh) {
-      shove.copy(foot).sub(whip.was).divideScalar(dt).sub(whip.speed);                 // the change of speed this frame
-      whip.speed.add(shove);
-      shove.divideScalar(dt).clampLength(0, SWAY.push);
+    if (felt(whip, dt)) {
       // …as the antenna itself feels it: along its own x and z as it sits at rest
       shove.applyQuaternion(piece.parent.getWorldQuaternion(turn).multiply(whip.rest).invert());
       whip.vx += (-SWAY.stiff * whip.x - SWAY.damp * whip.vx - SWAY.lean * shove.x) * dt;
@@ -104,8 +118,6 @@ export function createGadgets(built, jets) {
       whip.z = Math.max(-SWAY.most, Math.min(SWAY.most, whip.z + whip.vz * dt));
       piece.quaternion.copy(whip.rest).multiply(turn.setFromEuler(lean.set(whip.z, 0, -whip.x)));
     }
-    whip.was.copy(foot);
-    whip.fresh = false;
   }
 
   /**
@@ -116,10 +128,7 @@ export function createGadgets(built, jets) {
     const { cloth, at, v } = cape;
     cloth.updateWorldMatrix(true, false);
     foot.setFromMatrixPosition(cloth.matrixWorld);
-    if (!cape.fresh) {
-      shove.copy(foot).sub(cape.was).divideScalar(dt).sub(cape.speed);                // the change of speed this frame
-      cape.speed.add(shove);
-      shove.divideScalar(dt).clampLength(0, SWAY.push);
+    if (felt(cape, dt)) {
       cloth.getWorldQuaternion(turn).invert();
       shove.applyQuaternion(turn);
       ahead.copy(cape.speed).applyQuaternion(turn).multiplyScalar(-SWISH.trail).clampLength(0, SWISH.most);   // where it trails to
@@ -128,8 +137,6 @@ export function createGadgets(built, jets) {
       cape.flutter += (Math.min(1, cape.speed.length() / SWISH.fast) - cape.flutter) * Math.min(1, SWISH.follow * dt);
       setDrape(cloth, cloth.userData.pushes, at, cape.flutter);
     }
-    cape.was.copy(foot);
-    cape.fresh = false;
   }
 
   /** One frame of the eye screens: they look into the turn the robot makes, and up or down as it climbs or falls. */

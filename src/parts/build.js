@@ -195,12 +195,12 @@ function hangClear(built) {
       for (let k = 1; k <= BONES; k++) {
         const joint = joints[k], half = (top + ((hem - top) * k) / BONES) / 2;
         joint.addScaledVector(fall, DRAPE.pull * bone);
-        for (const x of [-half, 0, half]) {                                                 // out of the robot, its edges too
+        joint.sub(joints[k - 1]).setLength(bone).add(joints[k - 1]);                       // the bone keeps its length …
+        for (const x of [-half, 0, half]) {                                                 // … and is pushed out of the robot, its edges too
           const deep = depthIn(built, at.copy(joint).addScaledVector(side, x), DRAPE.room, out);
           if (deep > 0) joint.addScaledVector(out, deep);
         }
         joint.y = Math.max(joint.y, floor);
-        joint.sub(joints[k - 1]).setLength(bone).add(joints[k - 1]);                       // the bone keeps its length
       }
     }
     // each bone's way, back in the cape's own space, as a push: the way = straight down + push (made a unit vector)
