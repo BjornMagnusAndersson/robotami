@@ -1,0 +1,169 @@
+/* Unit tests for the owner's fight test of 8 Dec (his four-wheeler with a flipper, an arm and a Lóð at the back), all in
+   Node:
+   - no robot sinks into the ring: in whole fights of his build against each opponent no piece's middle goes under the
+     canvas inside the ring, and no piece presses into the canvas deeper than a hair (a wheel squeezed under a pile once
+     sank 1.7 units);
+   - a round on points is judged by what he could watch: the judges' paddles go two of three to the winner, each for its
+     own thing (pushing, tipping over and grabbing, knocking things off), and the deciding moment is the winner's best
+     scored moment – never an edge it didn't go over; a ring-out's deciding moment is the step the loser went past the edge;
+   - his robot keeps using the tools he gave it all fight long: the flipper and the arm both, in the first round and the
+     last, and its arm never twitches on the spot (it swings all the way);
+   - things happen to the robots that he can see: a piece knocked off, a plug popped out or a flat tyre in most fights. */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import '../../src/parts/index.js';
+import * as physics from '../../src/sim/world.js';
+import { buildRobot } from '../../src/parts/build.js';
+import { createFight, roundSeed } from '../../src/arena/fight-rounds.js';
+import { createBout, BOUT } from '../../src/arena/bout.js';
+import { TOP, HALF, edgeOf } from '../../src/arena/ring.js';
+import { robotByName } from '../fight.mjs';
+
+const FOES = ['kubbur', 'krabbi', 'flippi'];
+const SINK = { under: 0.2, deep: 0.45 };   // units: a piece's middle this far under the canvas, or pressed this deep into it, is sinking
+const TWITCH = { flips: 6, ticks: 60, small: 0.3 };   // an arm that turns round this often within this many steps, each time after going less than `small` radians, twitches on the spot
+const DAMAGE = ['loose', 'unplug', 'flat'];
+
+/** How many times an arm that turned round at these steps had turned round TWITCH.flips times within TWITCH.ticks steps. @param {number[]} flips */
+const twitching = flips => flips.filter((tick, k) => k >= TWITCH.flips - 1 && tick - flips[k - TWITCH.flips + 1] <= TWITCH.ticks).length;
+
+/** Robots a and b by name (tools/fight.mjs), built, with their brain styles. */
+function pair(a, b) {
+  const A = robotByName(a), B = robotByName(b);
+  return { builts: [buildRobot(A.data, () => {}), buildRobot(B.data, () => {})], styles: [A.style, B.style] };
+}
+
+/**
+ * Play a whole fight of a against b from seed, calling look(fight, world) after every step of a round's fighting. Returns
+ * the rounds: [{ how, winner, log }].
+ */
+async function play(a, b, seed, look = () => {}) {
+  let w = null;
+  const phys = { ...physics, createWorld: async () => (w = await physics.createWorld()) };
+  const fight = await createFight({ physics: phys, ...pair(a, b), seed: `honest:${seed}` });
+  const rounds = [];
+  while (!fight.over) {
+    const bout = fight.bout;
+    while (!bout.result) {
+      fight.step();
+      if (bout.phase === 'fight' || bout.result) look(bout, w.world);
+    }
+    rounds.push({ how: bout.result.how, winner: bout.result.winner, log: [...bout.log], result: bout.result });
+    if (!fight.over) await fight.next();
+  }
+  fight.dispose();
+  return rounds;
+}
+
+test('no robot sinks into the ring: no piece under the canvas, none pressed deep into it (his flipper build against each opponent)', async () => {
+  for (const foe of FOES) {
+    for (const seed of [1, 2]) {
+      let under = 0, deep = 0, worst = 0;
+      await play('flipArm', foe, seed, (_, world) => {
+        let now = 0;                                  // (how deep the deepest piece presses into the ring in this step)
+        world.forEachRigidBody(body => {              // (every robot piece, and every piece knocked off)
+          if (!body.isDynamic()) return;
+          const c = body.worldCom();
+          if (Math.abs(c.x) < HALF - 0.5 && Math.abs(c.z) < HALF - 0.5 && c.y < TOP - SINK.under) under++;
+          for (let k = 0; k < body.numColliders(); k++) {
+            const mine = body.collider(k);
+            world.contactPairsWith(mine, other => {
+              if (!other.parent()?.isFixed()) return;
+              world.contactPair(mine, other, m => { for (let q = 0; q < m.numContacts(); q++) now = Math.max(now, -m.contactDist(q)); });
+            });
+          }
+        });
+        worst = Math.max(worst, now);
+        if (now > SINK.deep) deep++;
+      });
+      assert.equal(under, 0, `flipArm vs ${foe} (seed ${seed}): no piece's middle under the canvas`);
+      assert.equal(deep, 0, `flipArm vs ${foe} (seed ${seed}): nothing pressed into the canvas deeper than ${SINK.deep} (worst ${worst.toFixed(2)})`);
+    }
+  }
+});
+
+test('a round on points is judged by what he saw; its deciding moment is the winner\'s best moment, a ring-out\'s the push over the edge', async () => {
+  // starter vs Kubbur, fight seed 35: its first round goes the whole 30 s (src: private/fight-fix-tools/seeds.mjs)
+  const { builts, styles } = pair('starter', 'kubbur');
+  const bout = await createBout({ physics, builts, styles, seed: roundSeed(35, 1) });
+  while (!bout.result) bout.step();
+  const r = bout.result;
+  assert.equal(r.how, 'points', 'the round went the whole time');
+  assert.equal(r.judges.paddles.length, 3, 'three judges');
+  assert.ok(r.judges.paddles.filter(p => p === r.winner).length >= 2, 'two paddles or more for the winner');
+  assert.ok(['push', 'ctrl', 'knock', 'middle'].includes(r.judges.why), `a reason he can see (${r.judges.why})`);
+  const won = r.judges.scores[r.judges.why === 'middle' ? 'push' : r.judges.why];
+  if (r.judges.why !== 'middle') assert.ok(won[r.winner] > won[1 - r.winner], `the winner did more of it (${won})`);
+  assert.ok(r.at >= BOUT.count && r.at <= r.tick, 'the deciding moment is a step of the fight');
+  const said = bout.log.find(e => e.kind === 'won');
+  assert.deepEqual([said.paddles, said.why], [r.judges.paddles, r.judges.why], 'the log has the judges too');
+  bout.dispose();
+  // ring-outs: the deciding moment is the step the loser's middle went past the edge (it was on the canvas before it)
+  let outs = 0;
+  for (const seed of [0, 1, 2, 3]) {
+    const b = await createBout({ physics, builts, styles, seed: roundSeed(seed, 1) });
+    const edges = [];
+    while (!b.result) {
+      b.step();
+      const c = b.bots[1 - (b.result?.winner ?? 0)].main.worldCom();
+      edges[b.tick - 1] = [edgeOf(b.bots[0].main.worldCom().x, b.bots[0].main.worldCom().z), edgeOf(c.x, c.z)];
+    }
+    if (b.result.how === 'out') {
+      outs++;
+      const loser = 1 - b.result.winner, at = b.result.at;
+      const edgeAt = k => (loser === 0 ? edges[k][0] : edges[k][1]);
+      assert.ok(edgeAt(at) < 0 && edgeAt(at - 1) >= 0, `seed ${seed}: the moment is the step it went over (${edgeAt(at - 1)} → ${edgeAt(at)})`);
+    }
+    b.dispose();
+  }
+  assert.ok(outs > 0, 'some ring-outs were seen');
+});
+
+test('his robot keeps using its flipper and its arm all fight long, and its arm never twitches on the spot', async () => {
+  const uses = { first: { flip: 0, bonk: 0 }, last: { flip: 0, bonk: 0 } };
+  let twitches = 0, fights = 0;
+  for (const foe of FOES) {
+    for (const seed of [3, 4]) {
+      const turns = new Map();                        // arm index → where it was, the way it went, the steps it turned round (each round anew)
+      let round = null;
+      const rounds = await play('flipArm', foe, seed, bout => {
+        if (bout !== round) {
+          for (const t of turns.values()) twitches += twitching(t.flips);
+          turns.clear();
+          round = bout;
+        }
+        bout.sights[0].arms.forEach((j, k) => {
+          const t = turns.get(k) ?? { at: j.at, way: 0, went: 0, flips: [] }, d = Math.sign(j.at - t.at);
+          if (d && t.way && d !== t.way) {            // (it turns round: a twitch when it went only a little way since the last turn)
+            if (t.went < TWITCH.small) t.flips.push(bout.tick);
+            t.went = 0;
+          }
+          t.went += Math.abs(j.at - t.at);
+          if (d) t.way = d;
+          t.at = j.at;
+          turns.set(k, t);
+        });
+      });
+      fights++;
+      for (const t of turns.values()) twitches += twitching(t.flips);
+      const count = (round, what) => round.log.filter(e => e.robot === 0 && e.kind === 'act' && e.what === what).length;
+      uses.first.flip += count(rounds[0], 'flip'); uses.first.bonk += count(rounds[0], 'bonk');
+      uses.last.flip += count(rounds.at(-1), 'flip'); uses.last.bonk += count(rounds.at(-1), 'bonk');
+    }
+  }
+  assert.ok(uses.first.flip >= fights && uses.last.flip >= fights / 2, `the flipper fires in the first and the last round (${JSON.stringify(uses)})`);
+  assert.ok(uses.first.bonk >= fights / 2 && uses.last.bonk >= fights / 3, `the arm comes down on the other robot in the first and the last round (${JSON.stringify(uses)})`);
+  assert.equal(twitches, 0, 'no arm twitches on the spot');
+});
+
+test('in most fights he sees something happen to a robot: a piece knocked off, a plug popped out or a flat tyre', async () => {
+  let seen = 0, fights = 0;
+  for (const [a, foe] of [['flipArm', 'kubbur'], ['flipArm', 'krabbi'], ['starter', 'kubbur'], ['starter', 'flippi']]) {
+    for (const seed of [5, 6]) {
+      const rounds = await play(a, foe, seed);
+      fights++;
+      if (rounds.some(r => r.log.some(e => e.kind === 'fx' && DAMAGE.includes(e.fx) && (e.fx === 'loose' ? !!e.parts : e.on)))) seen++;
+    }
+  }
+  assert.ok(seen >= fights * 0.6, `a damage moment in ${seen} of ${fights} fights`);
+});

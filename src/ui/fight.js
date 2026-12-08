@@ -46,7 +46,9 @@
    in the corner break), data-swig (1 while his robot drinks its swig of
    oil), data-bells (the ring's bell rang so many times),
    data-confetti (the confetti cannons fired so many times),
-   data-replay (1 while the best moment plays again), data-photo (the
+   data-replay (1 while the best moment plays again), data-moment
+   (what it shows: 'out', 'ko', 'points' – how his robot won the
+   last round – or 'best'), data-photo (the
    opponent whose belt is in the photo, 'almost' after a lost bout) and
    data-judges (the judges' paddles on show: one character each, 0
    his, 1 the other's; empty when none), data-show (how much of the show the quality tier has room for:
@@ -247,11 +249,18 @@ export function createFightUI({ onAgain, onBack, onPick, onSkip }) {
     restTime(share) { rest.style.setProperty('--p', share.toFixed(3)); },
     /** Show "Aftur!" and the opponents (on) or hide them. */
     again(on) { again.hidden = foes.hidden = !on; },
-    /** The best moment again (on): the film bars and the badge, and a tap anywhere goes on; or (off) back to the bout. */
-    replay(on) {
+    /**
+     * The best moment again (on): the film bars and the badge, and a tap anywhere goes on; or (off) back to the bout.
+     * moment = what it shows (for the tests): how his robot won the last round ('out', 'ko', 'points': the moment that
+     * decided it) or 'best' (his best moment of a lost fight).
+     * @param {boolean} on
+     * @param {string} [moment]
+     */
+    replay(on, moment = '') {
       replay.hidden = !on;
       tapLayer();
       root.dataset.replay = on ? '1' : '';
+      root.dataset.moment = on ? moment : '';
     },
     /**
      * The photo: the picture frozen in a white frame with its caption – belt = the opponent whose belt is new (its belt

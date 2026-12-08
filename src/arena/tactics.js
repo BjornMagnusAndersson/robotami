@@ -74,11 +74,11 @@ const BAIT = { closing: 3, far: 16, near: 5.5, lead: 0.25, side: 6, ticks: 40 };
 // comes down first), closes within `close` of it, squeezes for `squeeze` steps, lifts by `lift` (radians) once it holds,
 // swings it round until it is within `swing` radians of straight on to the edge, and gives up after `give` steps
 const GRAB = { drag: 0.6, open: 7, low: 1.5, close: 0.35, squeeze: 45, lift: 0.45, swing: 0.5, give: 420 };
-// a flip: the plate goes down within `lower` units (a ramp to the floor in front of it), fires once the other robot has
+// a flip: the plate goes down within `lower` units (a ramp to the floor in front of it; up again only beyond `keep` more), fires once the other robot has
 // driven up onto it (within `on` units of the plate's middle), re-arms for `rearm` steps, at most `shots` times, and it
 // gives up after `give` steps; it counts as done well when a snap tipped the other robot at least to `tipped` (its up);
 // facing a Brynja front (the other robot facing it at least `faces`) it scores `shielded` times as much
-const FLIP = { lower: 14, on: 0.5, rearm: 60, shots: 3, give: 420, tipped: 0.85, faces: 0.6, shielded: 0.5 };
+const FLIP = { lower: 14, keep: 2, on: 0.5, rearm: 60, shots: 3, give: 420, tipped: 0.85, faces: 0.6, shielded: 0.5 };
 // a spinner pass: aim `side` units beside it; after a hit back off for `away` steps – only with `room` units behind it
 // and the other robot not coming on (else it keeps pressing, the rotor on it); done after `passes`, gives up after `give`
 const SPIN = { side: 0.6, away: 30, room: 5, passes: 3, give: 480 };
@@ -397,8 +397,9 @@ export const TACTICS = [
         return;
       }
       if (plan.shots >= FLIP.shots || tick - plan.start > FLIP.give) { m.done = plan.tipped ? 'ok' : 'miss'; return; }
-      plan.busy = m.c.dist < FLIP.lower && (plan.lowered || !me.touch);
-      if (!plan.busy) { armTo(m, flipper.servo, 0); return; }
+      // (once down, the plate stays down until it fires or the other robot is well away: it doesn't flap at the edge of its reach)
+      plan.busy = plan.lowered ? m.c.dist < FLIP.lower + FLIP.keep : m.c.dist < FLIP.lower && !me.touch;
+      if (!plan.busy) { plan.lowered = false; armTo(m, flipper.servo, 0); return; }
       if (!plan.lowered) { plan.lowered = true; m.note({ kind: 'tell', what: 'plate' }); }
       armTo(m, flipper.servo, j.floor);
       if (j.at >= j.floor * 0.8 && tool.gap < FLIP.on) {

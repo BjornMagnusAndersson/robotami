@@ -108,10 +108,11 @@ export const BOUT = {
   outDrop: 1.2,            // a main body this far under the canvas is out
   outPast: 0.3,            // … or its centre of mass this far past the edge
   outTicks: 30,            // … for this many steps
-  // the solver's inner rounds in the ring (Rapier's 1 by default): two robots on top of each other – one lying on the other's
-  // raised arm, a light wheel squeezed between a heavy robot and the canvas – let their joints stretch and a wheel sank into
-  // the canvas (8 Dec, 1.7 units); with 2 rounds the pile holds its shape
-  solver: 2,
+  // the solver's rounds in the ring (Rapier's 4 by default): a robot pressed onto the canvas by the other – its strong
+  // servos and four driven wheels pushing down on a robot lying on its back, a light wheel squeezed under a pile – sank
+  // into it (8 Dec: up to 1.7 units, in 1 of 6 fights of his flipper build); with 8 nothing presses in deeper than 0.3
+  // (120 fights)
+  solver: 8,
   touchForce: 60,          // the two robots touch: their contact pushes at least this hard (force units)
   scrapeForce: 250,        // a contact this hard is a scrape (pushing: small sparks)
   hitForce: 1500,          // … this hard a hit (a crash; the starter robot weighs ≈ 660)
@@ -154,7 +155,7 @@ const UP = new Vector3(0, 1, 0), STILL = new Quaternion(), ZERO = { x: 0, y: 0, 
  */
 export async function createBout({ physics, builts, styles = ['his', 'pushy'], seed, report = () => {}, ends = () => true, bows = -1 }) {
   const w = await physics.createWorld(), { RAPIER, world } = w;
-  world.integrationParameters.numInternalPgsIterations = BOUT.solver;
+  world.numSolverIterations = BOUT.solver;
   w.addStatics(RING.statics);
   const rng = createRng(`bout:${seed}`);
   const spots = RING.corners.map(c => ({

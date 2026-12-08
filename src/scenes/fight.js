@@ -719,7 +719,7 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
       if (side.lengthSq() < 0.5) side.set(0, 0, 1);
       if (side.x * focus.x + side.z * focus.z > 0) side.negate();
       orbit.controls.target.copy(focus);
-      ui.replay(true);
+      ui.replay(true, bout.result.winner === 0 ? bout.result.how : 'best');
       play('rewind', 0.8);
     } else {
       // the hop onto the podium starts from where each of his robot's pieces is now
@@ -926,8 +926,8 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
   /**
    * What a fight did to robot i shows (an effect began or ended, e: its 'fx' note – src/arena/effects.js): a piece
    * rattling loose (small sparks, a rattle), coming off (a boing, the fans), a plug popped out (its cable hangs out of the
-   * port, sparks, a pop), a flat tyre (a hiss, a puff, the wheel squashed). The robot it happened to says "Æ!" and the
-   * other one "Náði!".
+   * port, sparks, a pop), a flat tyre (a hiss, a puff, the wheel squashed). The robot it happened to says "Æ!" (and looks
+   * at what it lost, or at its flat tyre) and the other one "Náði!" (it may taunt a moment later: src/arena/brain.js).
    * @param {number} i
    * @param {Record<string, any>} e
    */
@@ -938,8 +938,12 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
       ring.fx.hit({ x: main.x, y: main.y + 1, z: main.z }, false);
       return;
     }
-    if (e.fx === 'loose' && e.parts) play('clunk', 0.9);
-    else if (e.fx === 'unplug' && e.on) {
+    if (e.fx === 'loose' && e.parts) {
+      play('clunk', 0.9);
+      const n = e.piece.startsWith('part:') ? Number(e.piece.slice(5)) : 0, part = n && f.built.parts.find(p => p.n === n);
+      const lost = part ? pieceOf(f.built, part) : f.built.bodies.find(b => b.key === e.piece)?.node;
+      if (lost) f.gadgets.glance(lost.getWorldPosition(plug));              // (it looks at what it lost)
+    } else if (e.fx === 'unplug' && e.on) {
       const k = f.wires.cables.findIndex((c, n) => n < f.wires.plugs && c.wires.includes(e.wire));
       if (k >= 0) {
         f.wires.plug(k, false);
@@ -949,7 +953,10 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
     } else if (e.fx === 'flat' && e.on) {
       const wheel = f.built.bodies.find(b => b.key === e.key)?.node;
       wheel?.scale.setScalar(FLAT);
-      if (wheel) ring.fx.steam(wheel.getWorldPosition(plug));
+      if (wheel) {
+        ring.fx.steam(wheel.getWorldPosition(plug));
+        f.gadgets.glance(plug);                                             // (it looks at its flat tyre)
+      }
       play('fizz', 0.8);
     } else return;
     ui.bubble(i, 'ouch');
