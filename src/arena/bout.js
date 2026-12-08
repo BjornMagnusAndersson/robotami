@@ -88,6 +88,7 @@ import { addRobot } from '../sim/robot.js';
 import { createPower } from '../sim/power.js';
 import { createLimbs, armButton } from '../sim/limbs.js';
 import { createBoosters } from '../sim/boost.js';
+import { THROW } from '../sim/throw.js';
 import { createRng } from '../core/rng.js';
 import { NOTES } from '../core/sound.js';
 import { createRunner } from '../logic/run.js';
@@ -173,7 +174,7 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
   /** @type {Record<string, any>[]} */
   const events = [];
   const trails = [createTrail(CLINCH.window), createTrail(CLINCH.window)];   // where each robot has been (for the clinch)
-  const state = { tick: 0, still: 0, down: [0, 0], press: [0, 0], past: [0, 0], lastHit: -Infinity, lastScrape: -Infinity, lastTool: [-Infinity, -Infinity], count: 0, horn: [false, false], bow: [-1, -1], crossed: [-1, -1] };
+  const state = { tick: 0, still: 0, down: [0, 0], press: [0, 0], past: [0, 0], lastHit: -Infinity, lastScrape: -Infinity, lastTool: [-Infinity, -Infinity], count: 0, horn: [false, false], flung: [false, false], bow: [-1, -1], crossed: [-1, -1] };
   // what the judges saw each robot do (units pushed, times it tipped / lifted / grabbed the other, pieces and plugs it
   // knocked off), its shove going on now (units, the step it was furthest) and its best moment so far (step, worth)
   const scored = [0, 1].map(() => ({ push: 0, ctrl: 0, knock: 0, run: 0, runAt: -1, best: -1, worth: 0 }));
@@ -228,6 +229,8 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
     ...s.flippers.map(f => ({ kind: 'flipper', n: f.n, zone: f.zone })),
     ...s.spinners.map(f => ({ kind: 'spinner', n: f.n, zone: f.zone })),
     ...s.scoops.map(f => ({ kind: 'scoop', n: f.n, zone: f.zone })),
+    ...s.forks.map(f => ({ kind: 'fork', n: f.n, zone: f.zone })),
+    ...s.throwers.map(f => ({ kind: 'thrower', n: f.n, zone: f.zone })),
   ]);
   /** @type {import('./brain.js').Sight[]} */
   const sights = [0, 1].map(i => ({
@@ -263,7 +266,7 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
     tools[i].forEach((t, k) => {
       const seen = s.tools[k], p = worldOf(i, t.zone.key, t.zone.at);
       seen.x = p.x; seen.y = p.y; seen.z = p.z;
-      seen.live = bots[i].gain(t.n) > 0 && !effects.gone(i, t.n);
+      seen.live = (!powers[i].gains.has(t.n) || bots[i].gain(t.n) > 0) && !effects.gone(i, t.n);   // (a tool that needs no power – a scoop, a fork – always works)
       const near = world.projectPoint(p, true, undefined, undefined, undefined, undefined, theirs[i]);
       seen.gap = !near ? FAR : near.isInside ? 0 : Math.hypot(near.point.x - p.x, near.point.y - p.y, near.point.z - p.z);
     });
@@ -280,7 +283,7 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
   let result = null;
   /** @type {{ tick: number, force: number, at: { x: number, y: number, z: number }, hard: boolean, tool: string | null }[]} */
   const hits = [];
-  const idle = { forward: 0, turn: 0, arm: 0, servo: 0, claw: 0, boost: 0, horn: 0 };
+  const idle = { forward: 0, turn: 0, arm: 0, servo: 0, claw: 0, boost: 0, horn: 0, throw: 0 };
   /** @type {import('./brain.js').Order[]} */
   const orders = [idle, idle];
 
@@ -297,6 +300,10 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
     if (order.arm && (arm || every)) limb.reach('arm', armButton(order.arm), every ? null : arm.key);
     if (order.claw) limb.reach('claw', order.claw > 0 ? Infinity : 0);
     if (jets[i].jets.length) jets[i].step(order.boost > 0);
+    if ((order.throw > 0) !== state.flung[i]) {                    // (the throw button: the spring lets go, a dry throw – no ball in the ring – or winds back)
+      state.flung[i] = order.throw > 0;
+      for (const t of sheets[i].throwers) bots[i].fling(t.key, state.flung[i] ? THROW.push * bots[i].gain(t.n) : 0);
+    }
     if (order.horn && !state.horn[i] && sheets[i].horns) note(i, { kind: 'horn' });
     state.horn[i] = !!order.horn;
   }
@@ -434,7 +441,10 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
   function after(i) {
     if (state.bow[i] >= 0 && state.tick - state.bow[i] <= SHOW.bow) return brains[i].bow(state.tick - state.bow[i], sights[i]);
     const since = state.tick - result.tick;
-    if (i === result.winner && !dances[i].running && since < SHOW.flourish) return brains[i].cheer(since, sights[i]);
+    if (i === result.winner && !dances[i].running) {                // (a round's winner: a flourish for the crowd, then a bow)
+      if (since < SHOW.flourish) return brains[i].cheer(since, sights[i]);
+      if (since < SHOW.flourish + SHOW.bow) return brains[i].bow(since - SHOW.flourish, sights[i]);
+    }
     return idle;
   }
 
@@ -559,6 +569,7 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
     help.clear(i);
     limbs[i].reset();
     jets[i].reset();
+    state.flung[i] = false;
     listen(i);
     bots[i].power(powers[i].gains);
   }

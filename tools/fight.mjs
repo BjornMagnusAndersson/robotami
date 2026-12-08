@@ -86,6 +86,103 @@ export const FIGHT_BUILDS = {
 };
 
 /**
+ * The ready 4-wheeler with a brain on top and a battery box on its back, plus `more` parts (numbered from 4); the battery
+ * is wired to the car and to each part number in `wired`. The shape of the silly builds below.
+ * @param {string} id
+ * @param {SavedPart[]} more
+ * @param {number[]} wired
+ * @returns {SavedRobot}
+ */
+const sillyCar = (id, more, wired) => ({
+  id, v: 1, name: '',
+  parts: [
+    { n: 1, part: 'chassis-car4', paint: { main: 'amber', metal: 'gunmetal', stripe: null } },
+    { n: 2, part: 'brain', on: [1, 'top'], turn: 0 }, { n: 3, part: 'power-aa', on: [1, 'back'], turn: 0 }, ...more,
+  ],
+  wires: [1, ...wired].map(to => ({ from: 3, to })),
+});
+
+/**
+ * Silly builds a child might take to the ring (weird is allowed): a flipper or a spinner on the end of an arm, a forklift
+ * front, a crane on a turntable, three claws, wheels on the head, a tentacle with no hand. The brain has to use what they
+ * carry (tools/test/fight-silly.test.mjs).
+ * @type {Record<string, () => SavedRobot>}
+ */
+export const SILLY_BUILDS = {
+  /** A flipper on the end of the short arm: the plate swings with the arm. */
+  flipperArm: () => sillyCar('flipper-arm', [
+    { n: 4, part: 'servo-disk', on: [2, 'left'], turn: 3 }, { n: 5, part: 'arm-short', on: [4, 'horn'], turn: 0 }, { n: 6, part: 'flipper', on: [5, 'end'], turn: 0 },
+  ], [4, 6]),
+  /** A spinner on the end of the short arm. */
+  spinnerArm: () => sillyCar('spinner-arm', [
+    { n: 4, part: 'servo-disk', on: [2, 'left'], turn: 3 }, { n: 5, part: 'arm-short', on: [4, 'horn'], turn: 0 }, { n: 6, part: 'spinner', on: [5, 'end'], turn: 0 },
+  ], [4, 6]),
+  /** A forklift front: the Lyftigaffall bolted to the car's nose, no arm, no power. */
+  forkFront: () => sillyCar('fork-front', [{ n: 4, part: 'lifter-fork', on: [1, 'front'], turn: 0 }], []),
+  /** A forklift mast: the fork on the end of a long arm on a servo (the lifting arm of a real fork lift). */
+  forkMast: () => sillyCar('fork-mast', [
+    { n: 4, part: 'servo-disk', on: [2, 'left'], turn: 3 }, { n: 5, part: 'arm-long', on: [4, 'horn'], turn: 0 }, { n: 6, part: 'lifter-fork', on: [5, 'end'], turn: 1 },
+  ], [4]),
+  /** A crane: the brain turns on a turntable on the car's top and carries a servo, a short arm and a claw. */
+  turntableArm: () => ({
+    id: 'turntable-arm', v: 1, name: '',
+    parts: [
+      { n: 1, part: 'chassis-car4', paint: { main: 'amber', metal: 'gunmetal', stripe: null } },
+      { n: 2, part: 'turntable', on: [1, 'top'], turn: 0 }, { n: 3, part: 'brain', on: [2, 'top'], turn: 0 }, { n: 4, part: 'power-aa', on: [1, 'back'], turn: 0 },
+      { n: 5, part: 'servo-disk', on: [3, 'left'], turn: 3 }, { n: 6, part: 'arm-short', on: [5, 'horn'], turn: 0 }, { n: 7, part: 'claw', on: [6, 'end'], turn: 1 },
+    ],
+    wires: [1, 2, 5, 7].map(to => ({ from: 4, to })),
+  }),
+  /** A turntable with a spinner on it: the bar sweeps round the robot. */
+  turntableSpinner: () => ({
+    id: 'turntable-spinner', v: 1, name: '',
+    parts: [
+      { n: 1, part: 'chassis-car4', paint: { main: 'amber', metal: 'gunmetal', stripe: null } },
+      { n: 2, part: 'brain', on: [1, 'front'], turn: 0 }, { n: 3, part: 'power-aa', on: [1, 'back'], turn: 0 },
+      { n: 4, part: 'turntable', on: [1, 'top'], turn: 0 }, { n: 5, part: 'spinner', on: [4, 'top'], turn: 0 },
+    ],
+    wires: [1, 4, 5].map(to => ({ from: 3, to })),
+  }),
+  /** Three claws: one on the arm, two on the car's nose. */
+  threeClaws: () => sillyCar('three-claws', [
+    { n: 4, part: 'servo-disk', on: [2, 'left'], turn: 3 }, { n: 5, part: 'arm-short', on: [4, 'horn'], turn: 0 }, { n: 6, part: 'claw', on: [5, 'end'], turn: 1 },
+    { n: 7, part: 'claw', on: [1, 'front'], turn: 0 }, { n: 8, part: 'claw', on: [1, 'top-front-left'], turn: 0 },
+  ], [4, 6, 7, 8]),
+  /** Wheels on the head: four on the car's top corners. */
+  headWheels: () => sillyCar('head-wheels', ['top-front-left', 'top-front-right', 'top-back-left', 'top-back-right'].map((on, i) => ({ n: 4 + i, part: 'mover-wheel', on: [1, on], turn: 0 })), [4, 5, 6, 7]),
+  /** Wheels on the head and nothing else: a box on its belly with four wheels on its roof (they spin in the air). */
+  headOnly: () => ({
+    id: 'head-only', v: 1, name: '',
+    parts: [
+      { n: 1, part: 'chassis-box', paint: { main: 'amber', metal: 'gunmetal', stripe: null } },
+      { n: 2, part: 'brain', on: [1, 'front'], turn: 0 }, { n: 3, part: 'power-aa', on: [1, 'back'], turn: 0 },
+      ...['top-front-left', 'top-front-right', 'top-back-left', 'top-back-right'].map((on, i) => ({ n: 4 + i, part: 'mover-wheel', on: [1, on], turn: 0 })),
+    ],
+    wires: [4, 5, 6, 7].map(to => ({ from: 3, to })),
+  }),
+  /** A Kastari on the brain's head and nothing else to fight with: it throws over its own nose (a dry throw in the ring). */
+  throwerHead: () => sillyCar('thrower-head', [{ n: 4, part: 'thrower', on: [2, 'top'], turn: 0 }], [4]),
+  /** A scoop on the end of the short arm. */
+  scoopArm: () => sillyCar('scoop-arm', [
+    { n: 4, part: 'servo-disk', on: [2, 'left'], turn: 3 }, { n: 5, part: 'arm-short', on: [4, 'horn'], turn: 0 }, { n: 6, part: 'scoop', on: [5, 'end'], turn: 0 },
+  ], [4]),
+  /** Two arms, one on each ear of the brain: a claw on the left one, nothing on the right one. */
+  clawAndArm: () => sillyCar('claw-and-arm', [
+    { n: 4, part: 'servo-disk', on: [2, 'left'], turn: 3 }, { n: 5, part: 'arm-short', on: [4, 'horn'], turn: 0 }, { n: 6, part: 'claw', on: [5, 'end'], turn: 1 },
+    { n: 7, part: 'servo-disk', on: [2, 'right'], turn: 1 }, { n: 8, part: 'arm-short', on: [7, 'horn'], turn: 0 },
+  ], [4, 6, 7]),
+  /** Two arms with a claw on each. */
+  twoClaws: () => sillyCar('two-claws', [
+    { n: 4, part: 'servo-disk', on: [2, 'left'], turn: 3 }, { n: 5, part: 'arm-short', on: [4, 'horn'], turn: 0 }, { n: 6, part: 'claw', on: [5, 'end'], turn: 1 },
+    { n: 7, part: 'servo-disk', on: [2, 'right'], turn: 1 }, { n: 8, part: 'arm-short', on: [7, 'horn'], turn: 0 }, { n: 9, part: 'claw', on: [8, 'end'], turn: 1 },
+  ], [4, 6, 7, 9]),
+  /** A tentacle arm with nothing on its tip. */
+  tentacleBare: () => sillyCar('tentacle-bare', [
+    { n: 4, part: 'servo-disk', on: [2, 'left'], turn: 3 }, { n: 5, part: 'arm-tentacle', on: [4, 'horn'], turn: 1 },
+  ], [4]),
+};
+
+/**
  * Watches a bout for clinches (the bout counts them: bout.clinch, src/arena/bout.js – the robots touch and neither has
  * roamed further than CLINCH.spread in CLINCH.window steps). Call `step(bout)` after every step of the bout; `result` is
  * { locked (steps in a clinch, each clinch counted from after its first CLINCH.window steps), longest (the longest clinch,
@@ -138,6 +235,7 @@ export function robotByName(name) {
   if (ROSTER[name]) return { data: ROSTER[name].robot(), style: ROSTER[name].style };
   if (BUILDS[name]) return { data: BUILDS[name](), style: 'his' };
   if (FIGHT_BUILDS[name]) return { data: FIGHT_BUILDS[name](), style: 'his' };
+  if (SILLY_BUILDS[name]) return { data: SILLY_BUILDS[name](), style: 'his' };
   throw new Error(`no robot called ${name}`);
 }
 
@@ -161,7 +259,7 @@ export async function runBout(builts, styles, seed, report = () => {}) {
 
 // how long the picture (src/scenes/fight.js) lets a round play on after it is decided: to the corner break (rest), and
 // after the fight to the loser being put back in its corner (back) and the end of its bow (to: time for the crane too)
-const PICTURE = { rest: 90, back: 150, to: 240 };
+const PICTURE = { rest: 150, back: 150, to: 240 };
 
 /**
  * A round that was just decided plays on as the picture lets it: to the corner break – the winner's flourish – or, the
@@ -198,7 +296,7 @@ export async function runFight(builts, styles, seed, report = () => {}, show = f
 }
 
 const TELLS = { open: 'opens its claw wide', plate: 'lowers its flipper plate', rev: 'backs up, revving', steam: 'starts to steam', raise: 'raises its arm high' };
-const ACTS = { close: 'snaps its claw shut', lift: 'lifts and drags', flip: 'FLIPS', pass: 'lands a spinner pass', dash: 'BOOSTS and rams', sidestep: 'steps aside (olé!)', pinch: 'pinches at the plug', strike: 'strikes at the plug', bonk: 'BONKS it with its arm' };
+const ACTS = { throw: 'swings its throwing arm (a dry throw)', close: 'snaps its claw shut', lift: 'lifts and drags', flip: 'FLIPS', pass: 'lands a spinner pass', dash: 'BOOSTS and rams', sidestep: 'steps aside (olé!)', pinch: 'pinches at the plug', strike: 'strikes at the plug', bonk: 'BONKS it with its arm' };
 const FX_ON = { loose: 'rattles: a piece is coming loose', unplug: 'has a wire popped out', dizzy: 'is dizzy', hot: 'runs hot: wheels let go', lifted: 'has its wheels in the air', flipped: 'is on its side', grabbed: 'is GRABBED', flat: 'has a FLAT tyre' };
 const SHOWS = { faceoff: 'swaggers in the face-off', taunt: 'taunts', comeon: 'rocks: "come on!"', feint: 'swerves: a feint', hunt: 'eyes a plug', pop: 'POPS the plug out', bow: 'bows', cheer: 'cheers' };
 const FX_OFF = { loose: 'loses a piece', dizzy: 'is clear-headed again', hot: 'has cooled down', lifted: 'is back on its wheels', flipped: 'is back up', grabbed: 'is free again' };

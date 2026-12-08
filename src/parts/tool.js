@@ -780,6 +780,8 @@ PARTS.add({
   links: LIFTER,
   // where a crate's middle sits on the tines and the way they point (src/sim/grab.js scoops a crate onto them)
   fork: { link: 'hanger', seat: [0, FORK.pivot + SEAT[1], FORK.knee - SEAT[0]], ahead: [0, 1, 0] },
+  // in a fight: the fork's hit place is the middle of its tines (what it gets under), round the hinge
+  hitZone: { link: 'hanger', pos: [0, SEAT[1], -SEAT[0]], r: 1.1 },
   // where the crate rides, between the tines and the beam
   keepClear: [uprightBox([1.9, FORK.drop - 0.5, FORK.reach - FORK.back], [0, -FORK.knee - FORK.drop / 2 - 0.25, FORK.pivot + (FORK.reach + FORK.back) / 2])],
   /** The fork's meshes; the hanging fork goes in the child named 'hanger'. */
@@ -966,6 +968,8 @@ PARTS.add({
   collider: [{ type: 'box', size: [1.3, 0.5, 1.9], pos: HOUSING_AT }, { type: 'box', size: [1.3, 0.9, 0.62], pos: [0, 0.72, FLING.pivot[2]] }],
   links: THROWER,
   throws: { link: 'arm', seat: atRest(CUP_SEAT).map((v, k) => v + FLING.pivot[k]) },
+  // in a fight: the cup is what hits (a dry throw swings it over the robot's head), round the arm's pivot
+  hitZone: { link: 'arm', pos: atRest(CUP_SEAT), r: 0.9 },
   port: [0.76, 0.25, 0.3], portDir: [1, 0, 0], twinPorts: [{ pos: [-0.76, 0.25, 0.3], dir: [-1, 0, 0] }],
   sparkPoint: [0, FLING.pivot[1], FLING.pivot[2]], smokePoint: [0, 0.55, -0.4],
   /** The Kastari's meshes; the arm goes in the child named 'arm'. */
