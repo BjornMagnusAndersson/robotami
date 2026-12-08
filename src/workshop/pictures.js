@@ -93,6 +93,9 @@ export function createPictures({ after }) {
   const kept = openKept();
   const waiting = [];                                  // picture jobs not started yet: { detail, job, done, first }
   let busy = false;                                    // a picture is being made (one at a time)
+  /** @type {Promise<void> | null} */
+  let held = null;                                     // while the game is away from the workshop: a promise hold(false) fulfils (no picture is started)
+  let letGo = () => {};
   let fitted = null;                                   // the canvas a robot's picture is cut and shrunk into (made the first time)
   /** @type {(value?: any) => void} */
   let cameBack = () => {};
@@ -204,6 +207,7 @@ export function createPictures({ after }) {
     busy = true;
     await after;
     await back;
+    while (held) await held;
     const waits = /** @type {typeof waiting[number]} */ (waiting.shift()), drawer = renderer;
     /** True if the graphics were lost while the picture was made. */
     const lostMeanwhile = () => renderer !== drawer || drawer.backend.gl?.isContextLost();
@@ -252,8 +256,20 @@ export function createPictures({ after }) {
     return URL.createObjectURL(png);
   }
 
+  /**
+   * Keep new pictures from starting (on) or let them go on (off). The game holds them while he is in the test hall (or
+   * on the way): making a picture builds shader programs, which on an iPad stops everything for a moment – the first
+   * start after an update still has the whole tray to draw, and a press on ⬆ must not wait for that.
+   * @param {boolean} on
+   */
+  function hold(on) {
+    if (on && !held) held = new Promise(done => { letGo = () => done(); });
+    else if (!on && held) { letGo(); held = null; }
+  }
+
   return /** @satisfies {Sealed} */ ({
     use,
+    hold,
     /**
      * A promise of part `def`'s picture (an image address, or null if it couldn't be made); each is made once.
      * first = true: when it still has to be drawn, it goes ahead of the pictures waiting (a gift's part, for its card).

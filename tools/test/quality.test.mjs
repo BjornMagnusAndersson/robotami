@@ -117,6 +117,18 @@ test('a climb that makes frames slow goes back, and is not tried again until the
   assert.equal(kept().tier, 'medium');
 });
 
+test('arriving in another place starts the measuring over: its hitchy first seconds do not step the tier down', () => {
+  const { q, applied } = controller();
+  run(q, 1000 / 60, 4);                                          // the start-up is over and frames are quick
+  q.arrived();
+  run(q, 40, 2.9);                                               // the new place's first seconds are slow (shaders, first drawings) …
+  assert.deepEqual(applied, ['medium'], '… and count for nothing');
+  const other = controller();
+  run(other.q, 1000 / 60, 4);
+  run(other.q, 40, 3.1);                                         // the same seconds without arrived(): two slow windows
+  assert.deepEqual(other.applied, ['medium', 'low']);
+});
+
 test('a slow device steps down, and a step that helped is kept and remembered', () => {
   const { q, applied } = controller();
   run(q, 30, 3 + 3.1);                       // warm-up, then two slow windows: step down

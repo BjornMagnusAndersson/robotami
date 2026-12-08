@@ -544,6 +544,7 @@ async function boot() {
     if (places[name] === here) { if (whileCovered) await cover(T.placeNames[name], whileCovered); return; }
     if (moving) return;
     moving = true;
+    pictures.hold(name !== 'shop');          // (no part pictures are drawn away from the workshop: their shaders would stall the hall's first drive)
     veilAt(0);
     await veil(true, T.placeNames[name]);
     modes.close();                           // leaving the shop: painting, building, wiring or the garage closes
@@ -567,6 +568,8 @@ async function boot() {
       here.drive?.enter();
       await frames(2);                       // the new place's first (slowest) frame is drawn while the screen is still covered
     } else hannes.say('warning', 'hallClosed');
+    pictures.hold(here !== places.shop);
+    quality.arrived();                       // (the new place's first, hitchy seconds don't count as slow)
     await veil(false);
     moving = false;
     if (here === places.shop) wish.arrived();             // (the wish of the day, if he hasn't heard it yet today)
