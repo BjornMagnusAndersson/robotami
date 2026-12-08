@@ -66,7 +66,7 @@ export function createRobotLights(built) {
     /** The lights of the parts that need no wire (the brain's) shine with this share (0–1) of their own brightness. */
     dim(share) { for (const lamp of lamps) if (!lamp.wired) lamp.material.emissiveIntensity = lamp.strength * share; },
     /**
-     * Its lights glow towards gem colour `color` and brighter by `k` (0: its own lights … 1: all that colour and twice as
+     * Its lights glow towards gem colour `color` and brighter by `k` (0: its own lights … 1: all that colour and 2.5 times as
      * bright) – the gold glow of a swig of oil in the ring's corner (src/scenes/swig.js).
      * @param {string} color
      * @param {number} k
@@ -74,7 +74,7 @@ export function createRobotLights(built) {
     warm(color, k) {
       for (const lamp of lamps) {
         lamp.material.emissive.setHex(lamp.home).lerp(towards.setHex(GEMS[color]), k);
-        lamp.material.emissiveIntensity = lamp.strength * (1 + k);
+        lamp.material.emissiveIntensity = lamp.strength * (1 + 1.5 * k);
       }
     },
     /** No power source on the robot (the workshop's pad, where no power model runs): every light almost dark. */

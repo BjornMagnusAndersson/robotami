@@ -346,14 +346,14 @@ function effects() {
     at: ORIGIN, count: ENTRANCE_FX.sparks[2], life: 1.4, stagger: 0.8, speed: 24, spread: 0.1, drag: 0.25, gravity: 24, size: [0.75, 0.15],
     colours: [0xffc247, 0xfff6e0], glow: true,
   }));
-  // a swig of oil (src/scenes/swig.js): a short stream of glowing gold drops falling from the can's spout at each glug
-  // (two, used in turn: quick glugs overlap), and Kátur's burp – a little puff of steam rising from its head
-  const drips = [0, 1].map(() => createBurst({
-    at: ORIGIN, count: 10, life: 0.4, stagger: 0.22, speed: 0.6, spread: 0.25, gravity: 14, size: [0.17, 0.08],
-    colours: [0xffc247, 0xffe9a8], glow: true,
+  // a swig of oil (src/scenes/swig.js): short streams of glowing gold drops falling from the can's spout, one after another
+  // while it pours (four, used in turn: each stream still falls as the next starts), and Kátur's burp – a little puff of steam rising from its head
+  const drips = [0, 1, 2, 3].map(() => createBurst({
+    at: ORIGIN, count: 16, life: 0.45, stagger: 0.2, speed: 0.2, spread: 0.2, gravity: 14, size: [0.45, 0.22],
+    colours: [0xffb020, 0xffe08a], glow: true,
   }));
   const steam = createBurst({
-    at: ORIGIN, count: 14, life: 1.1, stagger: 0.12, speed: 2.6, spread: 0.45, drag: 1.2, gravity: -1.5, size: [0.35, 1.3],
+    at: ORIGIN, count: 16, life: 1.3, stagger: 0.15, speed: 3.2, spread: 0.45, drag: 1.2, gravity: -1.5, size: [0.8, 2.6],
     colours: [0xffffff, 0xdfe8f2], opacity: 0.8,
   });
   const all = [...big, ...flashes, ...small, confetti, pop, gold, beam, pillar, ...fogs, ...jets, ...drips, steam];
