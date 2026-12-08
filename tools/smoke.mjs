@@ -1598,6 +1598,7 @@ try {
   saved = await savedRobot();
   ok(saved.parts.length === 9 && saved.parts.some(p => p.n === clawN && p.part === 'claw') && await built('parts') === '9',
     `undo puts the claw back (saved ${saved.parts.length} parts, claw ${saved.parts.some(p => p.n === clawN)}, built ${await built('parts')})`);
+  ok(!saved.parts.find(p => p.n === 2).turn, 'the taps that look for a part turned nothing else by accident (the brain is as it was)');
 
   // a limit: a second brain is explained, never just refused
   await showTile(page, 'brain');
