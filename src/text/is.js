@@ -850,6 +850,29 @@ export const T = {
       why: ['Hröð kúla ber meiri hreyfingu.', 'Hún ýtir keilunum fastar.'], // CHECK  "a fast ball carries more motion" · "it pushes the pins harder"
       word: 'hraði',                                // CHECK  "speed"
     },
+    'c1-fair': {
+      title: 'Sanngjörn prófun',                     // CHECK  "a fair test"
+      hook: 'Ég prófaði! Þyngdin vann!',              // CHECK  "I tested! the weight won!" (Hannes's own test: the card shows it)
+      ask: 'Hvað réði úrslitum?',                    // CHECK  "what decided it?"
+      choices: { weight: 'Þyngdin', speed: 'Hraðinn', unsure: 'Veit ekki' }, // CHECK  "the weight" · "the speed" · "don't know"
+      steps: {
+        spot: 'Hvað er ólíkt? Ýttu á það!',          // CHECK  "what is different? tap it!" (the card with the two set-ups: two rows differ)
+        first: 'Fyrst létt og hratt. Ýttu á örina!', // CHECK  "first light and fast. tap the arrow!" (the robot drives itself to Hannes's line)
+        heavy: 'Ég setti rafhlöður á! Ýttu á Prófa.', // CHECK  "I put batteries on! tap Prófa." (the same robot with two more battery boxes)
+        second: 'Eins, bara þyngri. Ýttu á örina!',  // CHECK  "the same, only heavier. tap the arrow!"
+        slow: 'Nú bara hægt! Ýttu á snigilinn.',     // CHECK  "now only slow! tap the snail." (the speed switch)
+        third: 'Þungur og hægur. Ýttu á örina!',     // CHECK  "heavy and slow. tap the arrow!"
+        found: 'Tvennt breyttist í einu!',           // CHECK  "two things changed at once!" (after he found both)
+        ghost: 'Draugurinn sýnir þetta kast næst.',  // CHECK  "the ghost shows this run next." (the faint copy beside the next run)
+        same: 'Næstum jafn margar! Hvað réði?',      // CHECK  "almost as many! what decided it?" (the batteries did nothing)
+      },
+      done: 'Breyttu bara einu í einu!',             // CHECK  "change just one thing at a time!"
+      results: {                                    // what Hannes says instead when the speed turned out to be it
+        speed: 'Það var hraðinn! Ég hafði rangt!',     // CHECK  "it was the speed! I was wrong!" (Hannes's mistake: funny)
+      },
+      why: ['Breytum bara einu í einu.', 'Annars vitum við ekki hvað virkaði.'], // CHECK  "let's change just one thing at a time" · "otherwise we don't know what worked"
+      word: 'breyta',                               // CHECK  "a variable – something you change"
+    },
     'c1-heavy': {
       title: 'Þungt eða létt?',                      // CHECK  "heavy or light?"
       hook: 'Léttur bolti eða þung kúla?',           // CHECK  "a light ball or a heavy ball?" (Hannes's program pushes both the same: a fair test)
@@ -2074,6 +2097,7 @@ export const T = {
       lifter: { name: 'Kló grípur þvert', about: 'smíði', lesson: 'servó, armur og kló saman lyfta hlutum', then: '', ask: ['„Hvernig tókst þú keiluna upp?“', 'Ef hann segir að klóin þurfi að grípa þvert hefur hann skilið það.'] }, // CHECK
       measure: { name: 'Mæling', about: 'mælingar', lesson: 'mæling er að telja jafnar einingar, reiti eða sekúndur', then: '', ask: ['„Hvernig veistu hvað þú keyrðir langt?“', 'Ef hann segir að hann hafi talið reitina hefur hann skilið það.'] }, // CHECK
       predict: { name: 'Spá fyrst, prófa svo', about: 'tilraunir', lesson: 'vísindafólk spáir fyrst og ber spána saman við það sem gerðist', then: '', ask: ['„Hvað spáðir þú – og hvað gerðist?“', 'Spyrjið hann hvort spáin hafi verið nálægt; óvænt útkoma er líka góð.'] }, // CHECK
+      fairTest: { name: 'Sanngjörn prófun', about: 'tilraunir', lesson: 'ef tvennt breytist í einu veit enginn hvort þeirra skipti máli, svo breytum bara einu', then: '', ask: ['„Af hverju vann vélmennið hans Hannesar, þyngdin eða hraðinn?“', 'Ef hann segir að bara hraðinn hafi breyst í seinni prófuninni hefur hann skilið það.'] }, // CHECK
       momentum: { name: 'Hreyfing berst áfram', about: 'eðlisfræði', lesson: 'hlutur á ferð gefur því sem hann rekst á hreyfinguna sína', then: '', ask: ['„Af hverju féllu keilur sem vélmennið snerti ekki?“', 'Ef hann segir að ein keila felli aðrar hefur hann skilið það.'] }, // CHECK
       tries: { name: 'Mörg köst segja meira', about: 'tilraunir', lesson: 'eitt kast getur verið heppni, mörg köst segja meira', then: '', ask: ['„Felldir þú jafn margar keilur í hvert sinn?“', 'Ef hann segir að köstin hafi verið misjöfn og að fleiri köst segi meira hefur hann skilið það.'] }, // CHECK
       gravity: { name: 'Þyngdarkraftur', about: 'eðlisfræði', lesson: 'allt fellur jafn hratt, en hver hnöttur togar misfast', then: '', ask: ['„Af hverju féll kúlan hægar á tunglinu?“', 'Ef hann segir að tunglið togi minna en jörðin hefur hann skilið það.'] }, // CHECK

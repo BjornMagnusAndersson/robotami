@@ -181,7 +181,7 @@ type ToolKey = 'tape' | 'clock' | 'table' | 'drop' | 'scale' | 'jump' | 'hill';
  * (null: its own) and planted(at): where the hall planted the flag ({ x, z }).
  */
 type LessonWatch = {
-  id: string; toys: LessonToy[]; tools: Tools; start: string; share: number[]; seesaw: LessonSeesaw | null; finish: { seconds: number[]; pick: number } | null; line: number; rival: string; flag: number; program: Block[] | null; letGo: number | null;
+  id: string; toys: LessonToy[]; tools: Tools; start: string; share: number[]; seesaw: LessonSeesaw | null; finish: { seconds: number[]; pick: number } | null; line: number; rival: string; flag: number; program: Block[] | null; letGo: { axis: 'fx' | 'fz', at: number } | null; ghost: boolean;
   see: (look: HallLook) => void; again: () => void; course: (line: any) => void; planted: (at: { x: number; z: number } | null) => void;
 };
 
@@ -227,17 +227,17 @@ type LessonStep = {
   done: { check: string } & Record<string, any>; guess?: boolean; after?: string | Record<string, string>; tally?: boolean; spoilt?: string | LessonLine; robot?: string; row?: Block[];
   pass?: number; back?: string; missed?: string | Record<string, string>; close?: string; loopless?: string; sweep?: boolean; hint?: LessonLine | LessonLine[];
   poor?: { part: string; best: string[]; line: LessonLine };
-  slow?: { say: string; point?: string; icon?: string }; toys?: LessonToy[]; stage?: Partial<LessonRecord['stage']>; stays?: boolean;
+  slow?: { say: string; point?: string; icon?: string }; toys?: LessonToy[]; stage?: Partial<LessonRecord['stage']>; stays?: boolean; card?: 'spot';
 };
 
 /** One lesson as data (src/learn/lessons/, LEARNING.md §2): see the top of src/learn/lessons/smidjan.js. */
 type LessonRecord = {
   id: string; chapter: string; tracks: string[]; kind: string; band: number; areas: string[]; minutes: number; idea: string; icon: string;
   stage: {
-    robot: string; needs?: string; toys?: LessonToy[]; tools?: Tools; start?: string; finish?: number[]; line?: number; rival?: string; share?: number[]; seesaw?: LessonSeesaw;
+    robot: string; needs?: string; toys?: LessonToy[]; tools?: Tools; ghost?: boolean; start?: string; finish?: number[]; line?: number; rival?: string; share?: number[]; seesaw?: LessonSeesaw;
     lab?: { goal?: number[]; crates?: number[][]; strip?: boolean; delay?: number; spots?: number[][]; coloured?: boolean; turned?: boolean };
   };
-  predict?: { choose?: string[]; flag?: number[]; answer?: string; ranges?: Record<string, number[]>; squares?: Record<string, number[]>; pictures?: string; result: string };
+  predict?: { choose?: string[]; flag?: number[]; answer?: string; ranges?: Record<string, number[]>; squares?: Record<string, number[]>; pictures?: string; result: string; test?: number[] };
   steps: LessonStep[]; words?: string; keep?: boolean; prize?: string;
   why: { anim: string };
   levels?: Record<number, Partial<LessonRecord>>;
@@ -289,7 +289,7 @@ type PowerSource = { n: number; level: number; capacity: number; full: number; l
 
 /** A lesson's check (src/learn/checks.js): it hears changes and looks, and is done once it saw the job done. */
 type Check = {
-  readonly done: boolean; readonly result: number | string; edit(e: any): void; visit(): void; see(look: any): void; again?(): void;
+  readonly done: boolean; readonly result: number | string; edit(e: any): void; visit(): void; see(look: any): void; again?(): void; tap?(row: string): 'differs' | 'same';
   readonly spoilt?: boolean; readonly short?: boolean; readonly near?: boolean; readonly loopless?: boolean;
 };
 

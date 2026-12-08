@@ -273,6 +273,18 @@ export function createLesson({ lesson, band, flag = null, say, onStep = () => {}
     },
 
     /**
+     * He tapped a row of the set-ups card (a step with a `card`): the open step's check hears it. Says whether the row
+     * is one of the differences the card hides ('differs') or one that is the same on both sides ('same'); '' when the
+     * open step takes no taps. @param {string} row
+     */
+    tap(row) {
+      if (phase !== 'step' || !check.tap) return '';
+      const kind = check.tap(row);
+      after();
+      return kind;
+    },
+
+    /**
      * The robot on the workbench was built again: why ('change' | 'undo' | 'show'), the robot before and after, and its
      * facts after (src/workshop/facts.js).
      * @param {{ why: Rebuilt, before: SavedRobot, after: SavedRobot, facts: RobotFacts }} e
