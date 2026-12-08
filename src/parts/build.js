@@ -16,7 +16,9 @@
    a part by them (workshop/select.js) and copies of a part are made
    from them. The robot's lights stay meshes of their own (a place
    blinks and recolours them: gfx/eyeglow.js), and so does cloth (a
-   flag's material makes it wave: waving() in gfx/paint.js). Every part
+   flag's material makes it wave: waving() in gfx/paint.js; a cape's
+   hangs and swings: gfx/drape.js – built, each cape is told how far
+   out it must hang to clear the robot: hangClear). Every part
    is built knowing how many brain ports the robot uses (portsOf): the
    brain lights that many of its port lights. A part that sits on a
    spacer (src/parts/seat.js) has the spacer's shapes among its own and
@@ -29,9 +31,11 @@ import { bakeSkinned } from '../gfx/merge.js';
 import { LIGHTS } from '../gfx/eyeglow.js';
 import { cleanRobot, intoBody, placeParts, portAt, shapeMatrix } from './robot.js';
 import { portsOf } from './drive.js';
-import { leadBlocked } from './wires.js';
+import { leadBlocked, depthIn } from './wires.js';
 import { spacerLook, spacerShape } from './seat.js';
 import { gearCog } from './gear-look.js';
+import { CAPE, BONES, DRAPE, setDrape } from '../gfx/drape.js';
+import { robotBox } from '../sim/robot.js';
 
 /**
  * A placed part's meshes in its own paint, in its own space: what its build() makes, with a cog (src/parts/gear-look.js)
@@ -48,7 +52,7 @@ export function partMeshes(p, ports = 0) {
   return mesh;
 }
 
-const OWN = [...LIGHTS, 'cloth'];                     // the names of what stays a mesh of its own when a robot is glued together
+const OWN = [...LIGHTS, 'cloth', CAPE];                   // the names of what stays a mesh of its own when a robot is glued together
 
 /** True for a mesh that is (or is inside) something with one of these names. */
 const named = (mesh, names) => { for (let o = mesh; o; o = o.parent) if (names.includes(o.name)) return true; return false; };
@@ -130,6 +134,7 @@ export function buildRobot(data, report) {
   const built = { robot, group, parts, bodies: [...bodies.values()], batches, lights };
   // each part's power port: the gland its cable goes in, now that every part is there to stand in front of one
   for (const p of parts) p.port = portAt(p.def, p.matrix, end => leadBlocked(built, end));
+  hangClear(built);
   return built;
 }
 
@@ -162,4 +167,47 @@ export function disposeRobot(group) {
   group.removeFromParent();
   release(group);                                     // the renderer's drawing data for every mesh (and instanced bolts)
   group.traverse(o => { if (o.isMesh && o.userData.own) o.geometry.dispose(); o.skeleton?.dispose(); });
+}
+
+const down = new Vector3(), fall = new Vector3(), side = new Vector3(), at = new Vector3(), out = new Vector3(), into = new Matrix4();
+/**
+ * How each cape of a built robot drapes, with the robot standing as built (src/gfx/drape.js): its bones as a little rope
+ * held straight out from the collar, then let fall (straight down, a little out: DRAPE.out) and pushed out of the robot's collider shapes and
+ * up off the floor – across the cloth's whole width – again and again, each bone keeping its length. So a cape drapes
+ * over a battery box behind it and falls again past it. The way each bone ends up is told to the cape as its push
+ * (setDrape), and kept as its userData.pushes (the hall's spring pushes on from there).
+ * @param {Built} built
+ */
+function hangClear(built) {
+  const capes = [];
+  built.group.traverse(o => { if (o.name === CAPE) capes.push(o); });
+  if (!capes.length) return;
+  built.group.updateMatrixWorld(true);
+  const floor = robotBox(built).lo[1] + DRAPE.floor;
+  for (const cape of capes) {
+    const { length, top, hem } = cape.userData.size, place = cape.matrixWorld, bone = length / BONES;
+    down.set(0, -1, 0).transformDirection(into.copy(place).invert());                     // straight down, in the cape's own space
+    fall.set(0, DRAPE.out, -DRAPE.out).add(down).normalize().transformDirection(place);      // the way it falls: down, a little out and away from the collar (robot space)
+    side.setFromMatrixColumn(place, 0).normalize();                                        // across the cloth (robot space)
+    out.setFromMatrixColumn(place, 1).normalize();                                         // straight out from the collar (robot space)
+    const joints = [...Array(BONES + 1).keys()].map(k => new Vector3().setFromMatrixPosition(place).addScaledVector(out, k * bone));
+    for (let round = 0; round < DRAPE.rounds; round++) {
+      for (let k = 1; k <= BONES; k++) {
+        const joint = joints[k], half = (top + ((hem - top) * k) / BONES) / 2;
+        joint.addScaledVector(fall, DRAPE.pull * bone);
+        joint.sub(joints[k - 1]).setLength(bone).add(joints[k - 1]);                       // the bone keeps its length …
+        for (const x of [-half, 0, half]) {                                                 // … and is pushed out of the robot, its edges too
+          const deep = depthIn(built, at.copy(joint).addScaledVector(side, x), DRAPE.room, out);
+          if (deep > 0) joint.addScaledVector(out, deep);
+        }
+        joint.y = Math.max(joint.y, floor);
+      }
+    }
+    // each bone's way, back in the cape's own space, as a push: the way = straight down + push (made a unit vector)
+    cape.userData.pushes = joints.slice(1).map((joint, k) => {
+      const way = joint.clone().sub(joints[k]).transformDirection(into);
+      return way.divideScalar(Math.max(DRAPE.level, way.dot(down))).sub(down);
+    });
+    setDrape(cape, cape.userData.pushes);
+  }
 }

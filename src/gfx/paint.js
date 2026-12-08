@@ -11,6 +11,7 @@ import {
   mx_noise_float, materialEmissive, uv, userData,
 } from 'three/tsl';
 import { lively, motionTime as time } from './motion.js';   // every paint that moves by itself stands still with calm motion
+import { bend } from './drape.js';
 import { LETTERS, EGG_PAINT } from '../rewards/egg.js';
 
 /** Chapter 10's own paint (Vélmennið vinnur): his once its Lokaverk is done (src/ui/paint.js) – never rename. */
@@ -267,6 +268,18 @@ export const waving = (key, length) => cached(`waving:${key}:${length}`, () => {
   const m = Object.hasOwn(GEMS, key) ? gemCoat(key) : bareMetal(key), free = positionGeometry.z.negate().add(length / 2).div(length);
   const sway = free.mul(5.5).sub(time.mul(4.2)).add(positionGeometry.y.mul(1.4)).sin().mul(free).mul(0.15);
   m.positionNode = positionGeometry.add(vec3(sway, 0, 0));
+  return m;
+});
+
+
+/**
+ * Paint for a cape's cloth: the gem coat or metal of colour `key` on cloth `length` long that hangs and swings (the bend
+ * in src/gfx/drape.js: it reads its mesh's own userData.swing, so each cape swings its own way with one shared material).
+ * One per colour and length; only the picture moves.
+ */
+export const swinging = (key, length) => cached(`swinging:${key}:${length}`, () => {
+  const m = Object.hasOwn(GEMS, key) ? gemCoat(key) : bareMetal(key);
+  m.positionNode = bend(length);
   return m;
 });
 

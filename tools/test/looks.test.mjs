@@ -16,6 +16,7 @@ import { FEEL } from '../../src/core/feel.js';
 import { BUILDS } from '../builds.mjs';
 
 const LOOKS = ['light', 'horn', 'antenna', 'flag', 'eye-screen'];
+const COSTUMES = ['cape', 'cape-short', 'mask-band', 'mask-hood', 'mask-visor'];   // capes and masks (tools/test/capes.test.mjs)
 
 /** The ready 4-wheeler with a brain and a battery, and every look part on a corner or the front – all wired. */
 function showCar() {
@@ -25,9 +26,9 @@ function showCar() {
   return car;
 }
 
-test('the five look parts are in the Skraut tab from the start (no gift needed), light and for show', () => {
+test('the five look parts, the capes and the masks are in the Skraut tab from the start (no gift needed), light and for show', () => {
   const tray = trayOf(PARTS.all().filter(d => !isLocked([], 'part', d.id))).find(g => g.tab === 'look');
-  assert.deepEqual(tray.parts.map(d => d.id), LOOKS);
+  assert.deepEqual(tray.parts.map(d => d.id), [...LOOKS, ...COSTUMES]);
   for (const id of LOOKS) {
     const def = PARTS.get(id);
     assert.ok(def.family === 'look' && def.mass <= 0.2 && !def.sockets.length && !Object.keys(def.links).length, id);

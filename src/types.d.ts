@@ -113,7 +113,7 @@ type PartSpec = {
   /** a pen arm (the Pennaarmur): its pen link and the tip of its nib (part units, at rest) */
   pen?: { link: string; tip: Vec3 };
   keepClear?: Collider[];
-  jet?: Nozzle; blower?: Nozzle; sways?: boolean; honks?: boolean;
+  jet?: Nozzle; blower?: Nozzle; sways?: boolean; honks?: boolean; face?: boolean;
   /** ports = how many brain ports the robot uses (a brain lights that many port lights; 0 for a part on its own). */
   build(look: Look, ports?: number): import('three/webgpu').Object3D;
 };
