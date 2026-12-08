@@ -1252,11 +1252,11 @@ try {
     && (await codes(page)).length === 0 && consoleErrors(page).length === 0, `an older save without help: the robot is kept, help gets its defaults, no errors (${JSON.stringify(upgraded.help)})`);
   await page.context().close();
 
-  // 11c. the referee's count: fight 64 of his starter robot (named Bolti) against Flippi – in round 1 Flippi turns it over
+  // 11c. the referee's count: fight 80 of his starter robot (named Bolti) against Flippi – in round 1 Flippi turns it over
   //      and it can't get up: the big red numbers count 1 … 5 and Hannes says them, then it is a knock-out (the crane and
   //      the bow follow) – the end of the round, not of the fight; the plate shows his robot's name
   page = await newPage(browser, { date: QUIET_DAY });
-  await seed(page, url, { [KEY]: JSON.stringify({ ...freshState(), robots: [{ ...starterRobotData(), id: 'r-ring', name: 'Bolti' }], fights: { bouts: 64, won: 0, foe: 'flippi' } }) });
+  await seed(page, url, { [KEY]: JSON.stringify({ ...freshState(), robots: [{ ...starterRobotData(), id: 'r-ring', name: 'Bolti' }], fights: { bouts: 80, won: 0, foe: 'flippi' } }) });
   await start(page);
   await page.click('#ringOpen');
   await settled(page, 'ring');
@@ -1272,25 +1272,26 @@ try {
   ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the count causes no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
   await page.context().close();
 
-  // 11d. the ending of a won fight (D-149): fight 0 of his starter robot (Bolti) against Kubbur – it loses round 1 and wins
+  // 11d. the ending of a won fight (D-149): fight 23 of his starter robot (Bolti) against Kubbur – it loses round 1 and wins
   //      the next two (two corner breaks, a clinch called "Fastir!"); at the end confetti, then
-  //      the best moment again in its film frame, which a tap ends; its first win against Kubbur: Kubbur's belt is saved
+  //      the best moment again in its film frame – the push that won the last round, out over the edge – which a tap ends; its first win against Kubbur: Kubbur's belt is saved
   //      at once and the winner photo comes (the podium), a tap goes on to the banner; the next bout starts with no
   //      photo left, and the garage shelf shows the belt by his robot
   page = await newPage(browser, { date: QUIET_DAY });
-  await seed(page, url, { [KEY]: JSON.stringify({ ...freshState(), robots: [{ ...starterRobotData(), id: 'r-belt', name: 'Bolti' }], fights: { bouts: 0, won: 0, foe: 'kubbur' } }) });
+  await seed(page, url, { [KEY]: JSON.stringify({ ...freshState(), robots: [{ ...starterRobotData(), id: 'r-belt', name: 'Bolti' }], fights: { bouts: 23, won: 0, foe: 'kubbur' } }) });
   await start(page);
   await page.click('#ringOpen');
   await settled(page, 'ring');
   /** #fight's data- attribute `key` (the ring's state for the tests, src/ui/fight.js). */
   const fightData = key => page.locator('#fight').getAttribute(`data-${key}`);
   const played11 = await untilOver(page, 240000);
-  ok(await fightData('winner') === '0' && await fightData('rounds') === '100', `fight 0: his robot wins it, after losing round 1 (rounds ${await fightData('rounds')})`);
+  ok(await fightData('winner') === '0' && await fightData('rounds') === '100', `fight 23: his robot wins it, after losing round 1 (rounds ${await fightData('rounds')})`);
   ok(played11.breaks >= 2 && played11.clinch, `it had two corner breaks, and Hannes called a clinch "Fastir!" (${played11.breaks} breaks, clinch ${played11.clinch})`);
   await page.waitForFunction(() => document.getElementById('fight').dataset.confetti, null, { timeout: 5000 }).catch(() => {});
   ok(await fightData('confetti') === '1', 'confetti shoots from the corner posts');
   await page.waitForFunction(() => document.getElementById('fight').dataset.replay === '1', null, { timeout: 8000 }).catch(() => {});
-  ok(await page.locator('#fight .f-replay').isVisible() && await page.locator('#fight .f-rec').isVisible(), 'then the best moment plays again, in its film frame');
+  ok(await page.locator('#fight .f-replay').isVisible() && await page.locator('#fight .f-rec').isVisible() && await fightData('moment') === 'out',
+    `then the moment that won it plays again, in its film frame: the push out over the edge (${await fightData('moment')})`);
   const beltSaved = await fromSave(page, () => page.evaluate(k => JSON.parse(localStorage.getItem(k)).fights.belts, KEY), b => !!b['r-belt']);
   ok(JSON.stringify(beltSaved) === JSON.stringify({ 'r-belt': ['kubbur'] }), `his first win against Kubbur: its belt is his robot's, saved at once (${JSON.stringify(beltSaved)})`);
   await page.click('#fight .f-skip');
