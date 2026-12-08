@@ -767,7 +767,7 @@ try {
     const normal = await slowAnimations(page);
     const back = await page.locator('#back').boundingBox();
     await page.mouse.click(back.x + back.width / 2, back.y + back.height / 2);       // (by hand: a slowed button never counts as standing still)
-    await page.waitForFunction(b => document.body.dataset.place === 'shop' && !document.getElementById('veil').hidden && document.querySelector(b)?.checkVisibility(), button, { timeout: 60000, polling: 100 });
+    await page.waitForFunction(b => document.body.dataset.place === 'shop' && document.getElementById('veil').hasAttribute('data-leaving') && document.querySelector(b)?.checkVisibility(), button, { timeout: 60000, polling: 100 });
     const box = await page.locator(button).boundingBox();
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     await normal();
