@@ -65,7 +65,7 @@ import { CHAPTERS, LESSONS, rewardAfter, nextLesson } from '../learn/course.js';
 import { createSession } from '../learn/session.js';
 import { allow } from '../learn/allow.js';
 import { isDone } from '../learn/progress.js';
-import { choicePicture, pictureSvg } from './guesses.js';
+import { choicePicture, pictureSvg, setupsSvg } from './guesses.js';
 import { createNotebook, pageHtml } from './notebook.js';
 import { pointAt } from './hannes.js';
 import { lull } from './asleep.js';
@@ -266,6 +266,15 @@ const ANIMS = {
   // a rectangle two squares long and one wide: its sides light gold one after another, each with its length (LEARNING 29)
   perimeter: `<path class="dash" d="M70 34v40"/>${[['M30 74V34', 18, 60, 1], ['M30 34h80', 70, 26, 2], ['M110 34v40', 122, 60, 1], ['M110 74H30', 70, 94, 2]]
     .map(([d, x, y, n], i) => `<path class="gold thick w-side w-p${i}" pathLength="100" d="${d}"/><text class="num w-p${i}" x="${x}" y="${y}">${n}</text>`).join('')}<text class="num" x="164" y="60">= 6</text>`,
+  // Sanngjörn prófun: two set-ups side by side, the batteries on the right one only (always glowing: one difference). First the
+  // left one drives on the snail and the right one on the hare too (two glows: not fair); then the left one speeds up to the
+  // hare as well (one glow: a fair test, a gold star)
+  fair: `<path class="dash" d="M100 6v108"/>${[8, 106].map(x => `<g transform="translate(${x} 4)"><rect x="12" y="30" width="56" height="26" rx="7"/><circle class="f" cx="26" cy="62" r="8"/><circle class="f" cx="54" cy="62" r="8"/><rect x="26" y="8" width="26" height="22" rx="5"/></g>`).join('')}
+    <g class="w-glow w-g1" transform="translate(112 8)">${[0, 1].map(i => `<g transform="translate(${i * 22} 0)"><rect class="gold" x="1" y="3" width="16" height="22" rx="3"/><path class="gold f" d="M10 8l-4 7h4l-1 6 5-8h-4Z"/></g>`).join('')}</g>
+    <g transform="translate(26 80) scale(.75)"><g class="w-s1">${ICONS.slow}</g><g class="w-s2">${ICONS.fast}</g></g>
+    <g transform="translate(124 80) scale(.75)">${ICONS.fast}</g>
+    <rect class="gold w-glow w-g2" x="18" y="76" width="64" height="40" rx="8"/><rect class="gold w-glow w-g2" x="116" y="76" width="64" height="40" rx="8"/>
+    <path class="gold f w-ok" d="M100 56l7 16 17 1-13 11 4 17-15-9-15 9 4-17-13-11 17-1Z" transform="translate(-4 -34) scale(.9)"/>`,
   // two bins and a pile of balls dealt out one by one, a ball to each bin in turn: both bins end with the same (LEARNING 70)
   deal: `${[22, 112].map(x => `<path d="M${x} 44v54q0 10 10 10h46q10 0 10-10V44"/>`).join('')}${[[44, 98], [136, 98], [66, 98], [158, 98], [55, 78], [147, 78]]
     .map(([x, y], i) => `<circle class="gold f w-dealt w-p${i}" cx="${x}" cy="${y}" r="9"/>`).join('')}`,
@@ -295,8 +304,9 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
   const map = Object.assign(document.createElement('section'), { id: 'course', className: 'panel', hidden: true });
   const bar = Object.assign(document.createElement('div'), { id: 'lessonBar', hidden: true });
   const guessCard = Object.assign(document.createElement('section'), { id: 'lessonGuess', className: 'panel', hidden: true });
+  const setsCard = Object.assign(document.createElement('section'), { id: 'lessonSets', className: 'panel', hidden: true });
   const whyCard = Object.assign(document.createElement('section'), { id: 'lessonWhy', className: 'panel', hidden: true });
-  document.getElementById('gear').before(openButton, map, bar, guessCard, whyCard);
+  document.getElementById('gear').before(openButton, map, bar, guessCard, setsCard, whyCard);
   const notebook = createNotebook({ game });
 
   let picked = '';                         // the station chosen on the map
@@ -497,6 +507,8 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
       if (!still()) return;
       if (toRead && leaving) await reading(toRead.key, true);
       if (!still()) return;
+      setsCard.hidden = !(step.card && phase === 'step');
+      if (step.card && phase === 'step') showSets(lesson);
       if (phase === 'guess') showGuess(lesson); else lesson.tellStep();
     });
   }
@@ -524,7 +536,7 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
     told = null;
     skip?.();
     clearTimeout(whyTimer);
-    bar.hidden = guessCard.hidden = whyCard.hidden = true;
+    bar.hidden = guessCard.hidden = setsCard.hidden = whyCard.hidden = true;
     hannes.hide();
     /** Behind the wipe: the lesson's screen closes, the lesson ends. */
     const back = () => { modes.close(); session.stop(); delete document.body.dataset.lesson; };
@@ -554,11 +566,29 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
     const { predict } = lesson.record, text = name => lineOf(lesson.key(name));
     /** A choice's words: its own – or, a flag's distance, that many squares ('5 reitir': the lesson's [one, many] pair). */
     const words = c => (predict.flag ? byCount(W[lesson.record.id].squares, +c.slice(1)).replace('{n}', c.slice(1)) : text(`choices.${c}`));
-    guessCard.innerHTML = `<h2>${W.guess}</h2><p>${text('ask')}</p><div class="l-choices">${lesson.choices.map(c =>
+    guessCard.innerHTML = `<h2>${W.guess}</h2>${predict.test ? setupsSvg(predict.test) : ''}<p>${text('ask')}</p><div class="l-choices">${lesson.choices.map(c =>
       `<button data-choice="${c}">${pictureSvg(choicePicture(predict, c))}<span>${words(c)}</span></button>`).join('')}</div>`;
     guessCard.classList.toggle('low', !!predict.flag || !!lesson.record.stage.seesaw);   // (the flag and the floor's squares – the seesaw and its crates – stay in sight above it)
     guessCard.hidden = false;
   }
+
+  /**
+   * The set-ups card (a step's `card`): Hannes's test as two columns – every row of it a button. A row that differs lights
+   * up on both sides when he taps it; one that is the same only shows its "=" (the open step's check hears the taps).
+   * @param {Lesson} lesson
+   */
+  function showSets(lesson) {
+    setsCard.innerHTML = setupsSvg(lesson.record.predict.test, { tappable: true });
+    setsCard.hidden = false;
+  }
+
+  setsCard.addEventListener('click', e => {
+    const row = /** @type {HTMLElement} */ (e.target).closest('[data-row]'), lesson = session.lesson;
+    const kind = row && lesson ? lesson.tap(/** @type {HTMLElement} */ (row).dataset.row) : '';
+    if (!kind) return;
+    play(kind === 'differs' ? 'success' : 'blip');
+    row.classList.add(kind === 'differs' ? 'on' : 'same');
+  });
 
   // a tap on a choice is his guess: the step opens
   guessCard.addEventListener('click', e => {

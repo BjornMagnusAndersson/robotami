@@ -47,8 +47,19 @@
                           way: too light to show it)
    A lesson's visit to the hall starts on the hare (the speed switch:
    a ball pushed on the snail may not reach the pins).
-   Left out for now: 7 Sanngjörn prófun (Hannes's unfair test needs a
-   ghost run to compare against).
+     7 Sanngjörn prófun   Hannes's "test": his light robot on the snail
+                          against the heavy one on the hare – the heavy,
+                          fast one knocked more: "the weight won!". The
+                          card asks what made the difference, then he
+                          taps the two things that changed. Then he runs
+                          the fair pairs himself, one change at a time –
+                          Hannes's robot drives itself to his line (one
+                          tap on the arrow, no steering: the same every
+                          time): light on the hare; the same with two more
+                          battery boxes (the game puts them on: Prófa); the
+                          heavy one on the snail. Each run stays as a faint
+                          ghost beside the next. The batteries change next to
+                          nothing; the speed changes it all: it was the speed.
    Lesson ids are saved: never rename.
    --------------------------------------------------------------- */
 
@@ -94,6 +105,20 @@ const HEAVY = /** @type {LessonToy} */ ({ kind: 'heavyBall', at: 'front', ahead:
  * watch the ball roll into the pins until everything lies still.
  */
 const pushed = (turn, hold) => [...(turn ? [['drive', 0, Math.sign(turn), Math.abs(turn)]] : []), ['drive', 1, 0, hold], ['drive', 0, 0, 10]];
+
+// Sanngjörn prófun: the line Hannes's robot lets go at (z of its front: the head pin stands at −3, so on the hare it rolls on
+// into the pins and on the snail it stops with only the first ones touched), and the pins Hannes's own test knocked: light
+// on the snail, heavy on the hare (tools/test/lessons.test.mjs plays both)
+const FAIR_LINE = -2;
+const HANNES_TEST = [2, 9];
+
+/**
+ * One of Hannes's runs (Sanngjörn prófun): he taps the arrow once and the robot drives itself to the line and lets go – the
+ * pins it knocks are kept (tally). A run that knocked none (it never reached them) isn't one: he starts again.
+ * @param {string} say
+ * @returns {LessonStep}
+ */
+const fairRun = say => ({ say, tally: true, place: 'hall', allow: DRIVE, point: '[data-hold=up]', icon: 'up', done: { check: 'pinsDown', min: 1, auto: true, z: FAIR_LINE }, spoilt: 'none' });
 
 /** Between two rolls: he presses "start again" (the robot back on the pad, the pins up again). @type {LessonStep} */
 const AGAIN = { say: 'again', place: 'hall', allow: { buttons: ['reset'] }, point: '#reset', icon: 'reset', done: { check: 'restarted' } };
@@ -176,5 +201,23 @@ export const KEILUHOLLIN = [
     steps: [{ ...pace(true), guess: true }, push('push1'), AGAIN, pace(false), push('push2')],
     why: { anim: 'speed' },
     solve: [['pace', 'slow'], ...pushed(0.05, 0.75), ['reset'], ['pace', 'fast'], ...pushed(0.05, 0.75)],
+  },
+  {
+    id: 'c1-fair', chapter: 'keiluhollin', tracks: ['P', 'M'], kind: 'teach', band: 1, areas: [], minutes: 6, idea: 'fairTest', icon: 'scale',
+    // Hannes's robot, light then with two more battery boxes, drives itself at the pins to his line (no steering: a fair test
+    // is the same every time); each run stays as a faint ghost beside the next so the two are compared by eye
+    stage: { robot: 'example:hannes', start: 'lane', ghost: true },
+    predict: { choose: ['weight', 'speed', 'unsure'], answer: 'speed', result: 'answer', test: HANNES_TEST },
+    steps: [
+      { say: 'spot', guess: true, card: 'spot', place: 'hall', allow: {}, icon: 'scale', done: { check: 'spotted', rows: ['weight', 'speed'] }, after: 'found' },
+      { ...fairRun('first'), after: 'ghost' },
+      { say: 'heavy', robot: 'example:hannesHeavy', place: 'build', allow: { buttons: ['test'] }, point: '#test', icon: 'battery', done: { check: 'visited' } },
+      { ...fairRun('second'), after: 'same' },
+      { ...AGAIN, say: 'again' },
+      { ...pace(true), say: 'slow' },
+      fairRun('third'),
+    ],
+    why: { anim: 'fair' },
+    solve: [['spot', 'robot'], ['spot', 'weight'], ['spot', 'speed'], ['drive', 1, 0, 0.2], ['drive', 0, 0, 8], ['hall'], ['drive', 1, 0, 0.2], ['drive', 0, 0, 8], ['reset'], ['pace', 'slow'], ['drive', 1, 0, 0.2], ['drive', 0, 0, 8]],
   },
 ];

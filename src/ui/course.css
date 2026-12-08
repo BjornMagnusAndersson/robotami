@@ -101,7 +101,7 @@ body[data-lesson] { --zoom-room: calc(var(--zoom) + 14px + var(--lesson-bar) + 1
 #lessonBar button .icon { width: 54px; height: 54px; }
 
 /* The guess card and the Hvers vegna card: in the middle, over the 3D */
-#lessonGuess, #lessonWhy {
+#lessonGuess, #lessonSets, #lessonWhy {
   inset: auto auto 50% 50%; translate: -50% 50%; width: min(760px, calc(100vw - 2 * var(--edge))); max-height: calc(100vh - 2 * var(--edge));
   padding: 22px 28px; text-align: center; background-color: rgba(4, 16, 26, .97);
   box-shadow: 0 0 40px rgba(63, 216, 255, .18), 0 10px 40px rgba(0, 0, 0, .5); animation: c-pop .35s cubic-bezier(.3, 1.4, .5, 1);
@@ -125,7 +125,7 @@ body[data-lesson] { --zoom-room: calc(var(--zoom) + 14px + var(--lesson-bar) + 1
 /* the card: drawing, words, Flott – when it is taller than the screen (a notebook page, a phone on its side) the
    drawing gives way first, then the words scroll: Flott, the one way on after a lesson, always stays in sight */
 #lessonWhy { display: flex; flex-direction: column; align-items: center; gap: 10px; overflow: hidden; }
-#lessonWhy[hidden], #lessonGuess[hidden] { display: none; }
+#lessonWhy[hidden], #lessonGuess[hidden], #lessonSets[hidden] { display: none; }
 /* a flag's guess (Málbandið): small and low on the screen, so the robot, the flag and the floor's squares between them
    stay in sight above it to count */
 #lessonGuess.low { inset: auto auto calc(var(--low) + 8px) 50%; translate: -50% 0; width: min(680px, calc(100vw - 2 * var(--edge))); padding: 12px 18px 14px; }
@@ -431,3 +431,21 @@ body[data-lesson] { --zoom-room: calc(var(--zoom) + 14px + var(--lesson-bar) + 1
 :is(.l-pic) .solid { fill: rgba(255, 194, 71, .35); }
 :is(.l-pic) .num { fill: var(--text); stroke: none; font: 700 16px var(--title); text-anchor: middle; }
 .l-choices .num { display: none; }                  /* on the guess card the button says the number */
+
+/* Sanngjörn prófun: Hannes's test as two set-ups side by side (the guess card's picture, and the card whose rows he taps) */
+.l-sets { width: min(400px, 100%); height: auto; margin-bottom: 10px; }
+#lessonSets .l-sets { width: min(580px, 100%); margin: 0; }
+.l-sets .hit { fill: transparent; stroke: none; }
+.l-sets .row { cursor: pointer; }
+.l-sets .row.on .hit { fill: rgba(255, 194, 71, .16); stroke: var(--gold); stroke-width: 2; animation: c-pop .35s cubic-bezier(.3, 1.4, .5, 1); }
+.l-sets .row.on > :is(g, path):not(.eq) { filter: drop-shadow(0 0 3px var(--gold)); }
+.l-sets .eq { stroke: var(--cyan-hi); opacity: 0; }
+.l-sets .row.same .eq { opacity: 1; animation: c-pop .35s cubic-bezier(.3, 1.4, .5, 1); }
+.l-sets .row.same > :is(g, path):not(.eq) { opacity: .6; }
+/* the Hvers vegna drawing: two glows, then the speeds match and one glow is left – a fair test */
+.w-fair .w-glow { opacity: .9; filter: drop-shadow(0 0 4px var(--gold)); }
+.w-fair .w-g2 { animation: w-fair-two 6s steps(1) infinite; }
+.w-fair .w-s1 { animation: w-fair-two 6s steps(1) infinite; }
+.w-fair .w-s2, .w-fair .w-ok { opacity: 0; animation: w-fair-one 6s steps(1) infinite; }
+@keyframes w-fair-two { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+@keyframes w-fair-one { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }

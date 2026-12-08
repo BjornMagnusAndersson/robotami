@@ -11,6 +11,25 @@ import { Quaternion } from 'three/webgpu';
 
 const qa = new Quaternion(), qb = new Quaternion();
 
+/**
+ * Put a three.js object at body i's pose between two noted poses (numbers: 7 for each body, as createPoses keeps them),
+ * alpha 0–1 of the way from `before` to `after` – and `dx`, `dz` units over (a ghost drawn beside the run it copies).
+ * @param {ArrayLike<number> & { [i: number]: number }} before
+ * @param {ArrayLike<number> & { [i: number]: number }} after
+ * @param {number} i
+ * @param {import('three/webgpu').Object3D} obj
+ * @param {number} alpha
+ * @param {number} [dx]
+ * @param {number} [dz]
+ */
+export function blend(before, after, i, obj, alpha, dx = 0, dz = 0) {
+  const o = i * 7;
+  obj.position.set(before[o] + (after[o] - before[o]) * alpha + dx, before[o + 1] + (after[o + 1] - before[o + 1]) * alpha,
+    before[o + 2] + (after[o + 2] - before[o + 2]) * alpha + dz);
+  qa.fromArray(/** @type {any} */ (before), o + 3); qb.fromArray(/** @type {any} */ (after), o + 3);
+  obj.quaternion.slerpQuaternions(qa, qb, alpha);
+}
+
 /** Pose memory for `count` bodies (7 numbers each: position x, y, z and rotation x, y, z, w). */
 export function createPoses(count) {
   const before = new Float32Array(count * 7), after = new Float32Array(count * 7);
@@ -29,12 +48,9 @@ export function createPoses(count) {
     settle() { before.set(after); },
 
     /** Put a three.js object at body i's pose between the last two steps (alpha 0–1). */
-    place(i, obj, alpha) {
-      const o = i * 7;
-      obj.position.set(before[o] + (after[o] - before[o]) * alpha, before[o + 1] + (after[o + 1] - before[o + 1]) * alpha,
-        before[o + 2] + (after[o + 2] - before[o + 2]) * alpha);
-      qa.fromArray(before, o + 3); qb.fromArray(after, o + 3);
-      obj.quaternion.slerpQuaternions(qa, qb, alpha);
-    },
+    place(i, obj, alpha) { blend(before, after, i, obj, alpha); },
+
+    /** A copy of every body's pose after the last step (what a ghost run keeps, src/sim/ghost.js). */
+    snapshot() { return after.slice(); },
   };
 }

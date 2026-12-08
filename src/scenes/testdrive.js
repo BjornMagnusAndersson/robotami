@@ -254,6 +254,8 @@ import { lightAt } from '../sim/shade.js';
 import { AIR, createAir } from '../sim/bigair.js';
 import { worldProps, sameHall } from '../sim/arrange.js';
 import { createArranging } from '../ui/arrange.js';
+import { createGhosts, GHOST } from '../sim/ghost.js';
+import { createGhostDraw } from '../gfx/ghost.js';
 
 const NOWHERE = new Matrix4().makeScale(0, 0, 0);    // how a prize that is away is drawn: at no size
 const HAND_SPIN = 0.5;                               // the buttons turn at half speed: he can aim, and it doesn't skid on (owner)
@@ -348,6 +350,7 @@ const STRONGER = { 'servo-disk': { part: 'servo-strong', soon: 'strongServoSoon'
 const kept = { tape: false, clock: false, table: false, drop: false, scale: false, jump: false, hill: false };   // the measuring tools he put out in free play (kit buttons), while the game is open
 let slow = false;                                    // the speed switch is on the snail (while the game is open)
 const arrived = new Set();                           // the prizes he won today that have dropped into the hall (while the game is open)
+const ghosts = createGhosts();                       // the runs of the lesson watching (a ghost lesson: the run before is drawn faintly beside the next), while the game is open
 let trailOf = '';                                    // the lesson the throwing trail in the hall was drawn in ('': free play), while the game is open
 // a prize he has just won drops into the hall: this many steps (1 s) after the hall shows, from this high (units) onto
 // its spot – a thump, sparkles and a chime as it lands (within `land` units of its spot); with calm motion it is just there
@@ -393,6 +396,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   let builtWith = null;                                // the props the world was made with (null: the hall as built)
   let { w, bot, hill, limbs, boosters, toys, playground, grab, throwers, range, throws, pens, feats } = hallOf(spawn, 'earth', [], [], true, [], arranged.props);
   const main = built.bodies[0].node;
+  const ghostDraw = createGhostDraw(hall.scene, RA.report);   // the ghost of the run before, in a lesson that keeps them
   const gadgets = createGadgets(built, jets);
   hall.scene.add(gadgets.group);
   const lights = createRobotLights(built);
@@ -449,7 +453,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
   const lookAtHall = () => createLook({ bot, built, limbs, grab, toys: toys.list, gain: n => power.gains.get(n) ?? 0, table: () => table,
     planet: () => state.planet, weight: () => (scale ? scale.read() : 0), dropped: () => landed, slow: snail, power, light: () => state.light, hill, throws, arm: () => ui.input.arm, rival: () => rival?.at ?? null, seesaw: () => balance.sim });   // (the props, the state and the buttons are made below; read only in steps)
   let look = lookAtHall();
-  /** @type {{ toys: LessonToy[], program: Block[] | null, letGo: number | null, see: (look: HallLook) => void, again: () => void } | null} */
+  /** @type {{ id: string, ghost: boolean, toys: LessonToy[], program: Block[] | null, letGo: { axis: 'fx' | 'fz', at: number } | null, see: (look: HallLook) => void, again: () => void } | null} */
   let lesson = null;
   /** @type {{ i: number, pos: number[], yaw: number }[]} */
   let staged = [];
@@ -975,7 +979,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       const auto = lesson?.letGo != null;
       state.autoRun &&= auto;
       if (auto && input.forward > 0) state.autoRun = true;
-      const forward = auto ? +(state.autoRun && look.look.fx > lesson.letGo) : input.forward;
+      const forward = auto ? +(state.autoRun && look.look[lesson.letGo.axis] > lesson.letGo.at) : input.forward;
       drive(forward * pace, auto ? 0 : input.turn * HAND_SPIN * pace, false);
       if ((input.forward || input.turn) && !state.droveHimself) { state.droveHimself = true; hannes.did('driveTip'); }
       const there = !!input.arm && reach('arm', armButton(input.arm), servos[servo]?.key ?? null);   // up, or down to the floor
@@ -1002,6 +1006,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     landed = tower?.step(!!input.drop) ?? null;
     bot.remember();
     rival?.bot.remember();
+    if (lesson?.ghost) { const v = bot.main.linvel(); ghosts.note(bot.snapshot(), state.autoRun || !!(input.forward || input.turn), Math.hypot(v.x, v.z)); }
     noteToys();
 
     if (bot.isWild()) {
@@ -1480,6 +1485,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     halt();
     noteSquares();
     remake(at);
+    if (lesson?.ghost) ghosts.next(robotData);          // this run is over: it is the ghost beside the next
     hall.ink.clear();
     lesson?.again();                                   // in a lesson it goes back to this visit's first step
     tools.reset();
@@ -1653,6 +1659,13 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     return state.dancing || state.program || !!(input.forward || input.turn || input.arm || input.claw || input.boost || input.throw || input.tilt || input.drop);
   }
 
+  /** The ghost of the run before, drawn between its two steps for the time this run has been going – to the robot's left. @param {number} alpha */
+  function drawGhost(alpha) {
+    ghostDraw.set(ghosts.past);
+    const at = ghosts.at(), yaw = home().yaw;
+    if (at) ghostDraw.place(at, alpha, GHOST.side * Math.cos(yaw), -GHOST.side * Math.sin(yaw));
+  }
+
   /** Every drawn frame: run the physics steps that are due, draw between them, follow the robot, move the plug rings (while he arranges the hall: only that). */
   function frame(dt) {
     if (arranging.isOpen) { arranging.frame(dt); return; }
@@ -1660,6 +1673,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
     state.song?.follow(loop.tick - state.danceTick + alpha);
     bot.sync(alpha);
     rival?.bot.sync(alpha);
+    if (lesson?.ghost) drawGhost(alpha);
     const picked = userOf.get(servos[servo]?.n), faint = !!picked?.work && (picked.state === 'sag' || picked.state === 'weak');
     if ((state.strain >= STRAIN.ticks || faint) && !calm()) {   // a servo that strains, or moves on too little power, shakes its arm a little (drawn only)
       const off = HEAVY.shake * Math.sin((loop.tick + alpha) * STEP * HEAVY.hz * 2 * Math.PI);
@@ -1751,6 +1765,8 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       watch?.course(paced);
       arranging.close();
       lesson = watch;
+      ghosts.for(watch?.ghost ? watch.id : '');
+      if (watch?.ghost) ghosts.next(robotData); else ghostDraw.set(null);
       if ((watch?.id ?? '') !== trailOf) hall.fx.trail.clear();     // the last throws' dots stay from visit to visit of one lesson (or of free play)
       trailOf = watch?.id ?? '';
       deal();
@@ -1805,6 +1821,7 @@ export async function createTestDrive({ hall, physics, robotData, hannes, camera
       gadgets.dispose();
       aim.dispose();
       lights.dispose();
+      ghostDraw.dispose();
       disposeRobot(built.group);
       if (rivalBuilt) { hall.scene.remove(rivalBuilt.group); disposeRobot(rivalBuilt.group); }
       w.dispose();

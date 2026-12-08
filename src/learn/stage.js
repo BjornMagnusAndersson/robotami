@@ -135,6 +135,16 @@ export const EXAMPLES = {
   hannes: () => fromStarter('hannes', d => {
     for (const p of d.parts) if (p.paint) p.paint = { ...p.paint, main: p.part === 'servo-disk' ? 'onyx' : p.part === 'power-aa' ? 'citrine' : 'aquamarine' };
   }),
+  /**
+   * Chapter 1, Sanngjörn prófun: Hannes's robot with two more battery boxes, one on each side of the car – weight and
+   * nothing else (they are wired to nothing, so it drives exactly as before: the same speed, only heavier).
+   */
+  hannesHeavy: () => {
+    const d = EXAMPLES.hannes();
+    d.id = 'lesson-hannes-heavy';
+    d.parts.push({ n: 7, part: 'power-aa', on: [1, 'left'], turn: 0 }, { n: 8, part: 'power-aa', on: [1, 'right'], turn: 0 });
+    return d;
+  },
   /** Chapter 9: Hannes's robot with a lightning pack (⚡3) in its battery box's place – far too strong for its ⚡1 parts. */
   lightning: () => {
     const d = EXAMPLES.hannes();
