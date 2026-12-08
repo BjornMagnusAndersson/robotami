@@ -2778,10 +2778,16 @@ try {
   ok(stations === LESSONS.size, `the map shows a station for every lesson (${stations} of ${LESSONS.size})`);
   const opened = await page.locator('#course .c-station.picked').getAttribute('data-lesson');
   ok(opened === 's1-part' && await page.locator('#lessonGo').isVisible(), `the map opens on the next lesson, chosen, its Byrja in sight (${opened})`);
-  /** Tap the station of lesson `id` as a finger does: its Byrja must be in sight at once – [in the panel and the window, 72 px or more tall, the map not scrolled by the tap]. */
+  /**
+   * Tap the station of lesson `id` as a finger does: its Byrja must be in sight at once – [in the panel and the window, 72 px or more tall, the map not scrolled by the tap].
+   * The tap is a real press at the station's centre once the panel has stopped moving (its opening slide is done) – not Playwright's click, which scrolls
+   * the element into view and tries other scroll positions when the panel moves under it (a first drawing that takes seconds lets the slide jump at the last moment).
+   */
   const byrja = async id => {
-    const list = page.locator('#course .c-map'), before = await list.evaluate(el => el.scrollTop);
-    await page.locator(`#course [data-lesson="${id}"]`).click();
+    const list = page.locator('#course .c-map');
+    await page.waitForFunction(() => document.querySelector('#course').getAnimations({ subtree: true }).every(a => a.effect.getComputedTiming().iterations === Infinity || a.playState === 'finished'));
+    const before = await list.evaluate(el => el.scrollTop), at = await page.locator(`#course [data-lesson="${id}"]`).boundingBox();
+    await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
     const go = await page.locator('#lessonGo').boundingBox(), panel = await page.locator('#course').boundingBox(), size = page.viewportSize();
     return [!!go && go.y >= panel.y && go.y + go.height <= Math.min(panel.y + panel.height, size.height) + 1, (go?.height ?? 0) >= 72,
       await list.evaluate(el => el.scrollTop) === before, await page.locator(`#course [data-lesson="${id}"].picked`).count() === 1];
