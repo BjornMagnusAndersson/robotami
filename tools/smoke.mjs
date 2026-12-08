@@ -65,7 +65,7 @@ import { SONGS } from '../src/core/songs.js';
 import { starterRobot as starterRobotData } from '../src/parts/starter.js';
 import { characterOf } from '../src/parts/personality.js';
 import { POWER_BUILDS } from './builds.mjs';
-import { LESSONS } from '../src/learn/course.js';
+import { LESSONS, CHAPTERS } from '../src/learn/course.js';
 import { LETTERS, EGG_PAINT } from '../src/rewards/egg.js';
 import { TOP } from '../src/sim/tilt.js';
 
@@ -3064,7 +3064,8 @@ try {
   ok(await page.locator('#courseOpen').isVisible(), 'the workshop has the Námskort button');
   await page.click('#courseOpen');
   const stations = await page.locator('#course .c-station').count();
-  ok(stations === LESSONS.size, `the map shows a station for every lesson (${stations} of ${LESSONS.size})`);
+  const onMap = CHAPTERS.reduce((sum, chapter) => sum + chapter.lessons.length, 0);
+  ok(stations === onMap, `the map shows a station for every lesson not resting (${stations} of ${onMap})`);
   const opened = await page.locator('#course .c-station.picked').getAttribute('data-lesson');
   ok(opened === 's1-part' && await page.locator('#lessonGo').isVisible(), `the map opens on the next lesson, chosen, its Byrja in sight (${opened})`);
   /**
