@@ -979,6 +979,19 @@ try {
   await answerGate(page);
   ok(await page.locator('#gate').isHidden() && await page.locator('#menu').isVisible(), 'the right answer opens the grown-up menu');
 
+  // 6b. the step trail (src/errors.js): a problem logged after those taps and screens comes with how he got there – the gear, the
+  //     gate and the test hall just visited – on its line in the Tæki log (and, the same entry, in the daily report)
+  await page.click('#menuX');
+  await page.evaluate(() => RA.report('RA-A01', 'trail.js:1:1', new Error('trail check')));
+  await holdGear(page);
+  await tab(page, 'device');
+  const trailLine = (await page.locator('#errorList').textContent()).split('\n').find(l => l.includes('trail check')) ?? '';
+  ok(/^RA-A01 /.test(trailLine) && / – after: .*\bgear\b/.test(trailLine) && !trailLine.includes('undefined'), `an error comes with the steps before it in the Tæki log (${trailLine.slice(0, 300)})`);
+  ok((await page.evaluate(() => RA.trail().length)) <= 30 && (await page.evaluate(() => RA.list()[0].trail.length)) <= 30, 'the trail is never longer than 30 steps');
+  await page.evaluate(() => RA.clear());
+  await page.click('#menuX');
+  await holdGear(page);
+
   // 7. sound, vibration and font settings (the menu's Stillingar tab: switches, sliders, small segmented choices): each
   //    change plays a sample and saves; the choices are still there after a reload
   ok(await page.locator('#menu [data-pane="report"]').isVisible() && await page.locator('#menu [data-tab="report"][aria-selected="true"]').count() === 1,

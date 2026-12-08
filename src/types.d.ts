@@ -22,7 +22,9 @@ type Vec3 = [number, number, number];
 /* ---- the error log (src/errors.js: a plain script in the page, loaded before the game) ---- */
 
 /** One line of the error log, as the grown-up menu shows it. */
-type ErrorEntry = { code: string; detail: string; msg: string; where: string; n: number; first: string; last: string; build: string };
+type ErrorEntry = { code: string; detail: string; msg: string; where: string; n: number; first: string; last: string; build: string;
+  /** Seconds into the page's life when it first happened, and the last steps he took before it ("41 tray", "58 canvas ×3"), oldest first – missing in an entry from before the trail. */
+  t?: number; trail?: string[] };
 
 /** The quiet error log (src/errors.js). Problems are written down with a code (RA-…), never shown to him. */
 declare var RA: {
@@ -34,6 +36,10 @@ declare var RA: {
   guard<T, F = T>(code: string, detail: string, fn: () => T, fallback?: F): T | F;
   list(): ErrorEntry[];
   asText(): string;
+  /** A step he took (a screen, a lesson step; taps are caught by the log itself): the trail an error comes with. */
+  step(text: string): void;
+  /** The last steps so far, oldest first ("41 tray"). */
+  trail(): string[];
   clear(): void;
   started(): void;
   /** The game is about to start the page again itself: downloads cut off now are not problems. */
