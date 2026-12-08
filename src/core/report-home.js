@@ -9,11 +9,15 @@
    - for each day since the last send (that day again too: it was
      still going on) a row – minutes in all and per room, minutes in
      lessons, sessions, robots made, lessons finished and left, the
-     parts put on most, the stuck moments;
+     parts put on most, the stuck moments, and "worth a look"
+     (src/core/worth.js: a lesson started again and again and not
+     finished, the same stuck moment repeating … – a few plain-English
+     lines);
    - every noted moment of those days, counted by kind and detail
      (the play diary's notes, src/core/diary.js – ids only);
    - lessons finished, letters found, robots kept, in all;
-   - the error log's lines (RA-…) since the last send;
+   - the error log's lines (RA-…) since the last send, each with the trail
+     of steps he took before it (src/errors.js; ids only);
    - the whole save as a backup file (the same as the grown-up menu
      saves, Námsferill beside it), every robot's name left out: a
      name is the one thing he types.
@@ -31,12 +35,17 @@
    --------------------------------------------------------------- */
 import { ROOMS, ALONGSIDE, KINDS, diaryPart } from './diary.js';
 import { dayOf } from './learn.js';
+import { worthALook } from './worth.js';
+import { T } from '../text/is.js';
 import { backupOf } from './save.js';
 import { parseAddress } from './report-address.js';
 
 const MARK = 'robotami-report';               // marks the package as ours (the Apps Script checks it)
 const DAY_PARTS = 3, ALL_PARTS = 5;           // the parts put on most: per day, and over all the days sent
-const WAIT_MS = 30000;                        // a send that hasn't answered by then has failed (tried again next time)
+
+/** How the owner knows a lesson: its Icelandic title and its id. @param {string} id */
+const lessonName = id => `${T.lessons[id]?.title ?? id} (${id})`;
+const WAIT_MS = 30000;                       // a send that hasn't answered by then has failed (tried again next time)
 
 /**
  * [id, count] pairs, the largest first (the same counts: by id), at most `most`.
@@ -99,6 +108,7 @@ export function packageOf({ state, book, diaryPart, errors, game, now }) {
     programs: Object.values(of(l.d, 'programRun')).reduce((a, b) => a + b, 0),
     parts: top(of(l.d, 'partOn'), DAY_PARTS),
     stuck: l.hard,
+    look: worthALook(notes.get(l.d) ?? {}, l.hard, lessonName),
   }));
   const done = Object.entries(state.learning.lessons).filter(([, e]) => e.t > 0).map(([id]) => id);
   return {
