@@ -949,6 +949,46 @@ try {
   ok(await page.locator('#arPick').isVisible(), 'tap-tap: a tap on the crate tower picks it…');
   await page.mouse.click(towerNow[0] - 120, towerNow[1] + 30);
   ok(await fromSave(page, async () => JSON.stringify(await savedProp('tower')) !== towerWas, v => v), `…and a tap on the floor puts it there (${towerWas} → ${JSON.stringify(await savedProp('tower'))})`);
+  // the view slides under one finger without a jump – even when the finger sends several moves between two frames (a fast
+  // finger, a slow iPad: four bursts of six here) it slides once, by the finger's own way, and lets go where it was; a
+  // second finger put down on the floor turns nothing
+  const spotsNow = await Promise.all(['tower', 'crate-corner', 'crate-back', 'pins', 'dominoes', 'ball', 'jump'].map(spotOf));
+  const bare = await page.evaluate(spots => {
+    let best = [0, 0], most = 0;
+    for (let x = 160; x < innerWidth - 160; x += 40) for (let y = 200; y < innerHeight - 260; y += 40) {
+      const d = Math.min(...spots.map(([sx, sy]) => Math.hypot(sx - x, sy - y)));
+      if (d > most && document.elementFromPoint(x, y)?.tagName === 'CANVAS') { most = d; best = [x, y]; }
+    }
+    return best;
+  }, spotsNow);
+  const view0 = await spotOf('tower');
+  await page.evaluate(() => { const at = window.slid = { spots: [] }; const frame = () => { const s = getComputedStyle(document.querySelector('.ar-spot[data-prop="tower"]')); at.spots.push([parseFloat(s.left), parseFloat(s.top)]); at.id = requestAnimationFrame(frame); }; frame(); });
+  await page.mouse.move(...bare);
+  await page.mouse.down();
+  for (let burst = 1; burst <= 4; burst++) {
+    await page.evaluate(([x, y, k]) => { for (let i = 1; i <= 6; i++) window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, clientX: x + 40 * (k - 1 + i / 6), clientY: y, bubbles: true })); }, [...bare, burst]);
+    await page.waitForTimeout(40);
+  }
+  await page.waitForTimeout(300);
+  const view1 = await spotOf('tower');
+  const errorsBefore = page.errors.length;
+  await page.evaluate(([x, y]) => {
+    const canvas = document.elementFromPoint(x, y), at = { pointerId: 2, clientX: x, clientY: y, bubbles: true };
+    canvas.dispatchEvent(new PointerEvent('pointerdown', at));
+    window.dispatchEvent(new PointerEvent('pointermove', { ...at, clientX: x + 120, clientY: y + 60 }));
+    window.dispatchEvent(new PointerEvent('pointerup', at));
+  }, [bare[0] + 160, bare[1]]);
+  await page.waitForTimeout(300);
+  const view2 = await spotOf('tower');
+  await page.mouse.up();
+  await page.waitForTimeout(400);
+  const view3 = await spotOf('tower');
+  const track = await page.evaluate(() => { cancelAnimationFrame(window.slid.id); return window.slid.spots; });
+  const worst = track.reduce((m, s, i) => (i ? Math.max(m, Math.hypot(s[0] - track[i - 1][0], s[1] - track[i - 1][1])) : m), 0);
+  ok(Math.abs(view1[0] - view0[0] - 160) < 40 && Math.abs(view1[1] - view0[1]) < 30 && worst < 80,
+    `a floor drag with many moves between frames slides the view by the finger's own way (160 px → ${Math.round(view1[0] - view0[0])}, ${Math.round(view1[1] - view0[1])}; the most a frame moved it: ${Math.round(worst)} px)`);
+  ok(Math.hypot(view2[0] - view1[0], view2[1] - view1[1]) < 6 && Math.hypot(view3[0] - view2[0], view3[1] - view2[1]) < 6 && page.errors.length === errorsBefore,
+    `a second finger on the floor turns nothing, and letting go keeps the view where it was (${Math.round(Math.hypot(view2[0] - view1[0], view2[1] - view1[1]))} px, ${Math.round(Math.hypot(view3[0] - view2[0], view3[1] - view2[1]))} px, ${page.errors.length - errorsBefore} errors)`);
   await page.click('#arDone');
   await page.waitForTimeout(800);
   ok(await page.locator('#arrange.on').count() === 0 && await page.locator('#drive [data-hold=up]').isVisible(), '✓ ends it: the drive buttons are back');
