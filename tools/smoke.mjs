@@ -3162,10 +3162,17 @@ try {
   const ring = await page.evaluate(() => ({ on: document.getElementById('hannes').classList.contains('waiting'), ms: parseInt(document.getElementById('hannes').style.getPropertyValue('--wait')), shown: getComputedStyle(document.querySelector('#hannes .h-wait')).display !== 'none', text: document.getElementById('hannesText').textContent }));
   ok(!!stillAt && wentIn < 8000 && ring.on && ring.shown && ring.text === S4.steps.still && ring.ms === Math.max(2000, S4.steps.still.split(/\s+/).length * 1000),
     `the arm doesn't move: Hannes says "${S4.steps.still}", Víra opens at once (${wentIn} ms) and a ring fills on his chip for a slow reader's ${ring.ms} ms`);
-  const tappedAt = await page.evaluate(() => performance.now());
-  await page.click('#hannesChip');
-  const goneIn = await leads(S4.steps.wire).then(ok => ok && page.evaluate(at => Math.round(performance.now() - at), tappedAt));
-  ok(goneIn !== false && goneIn < 1500 && await page.locator('#hannes.waiting').count() === 0, `a tap on his chip: read – the next line comes at once (${goneIn} ms), the ring is gone`);
+  // (timed inside the page, from the moment the tap arrived: a busy computer holds the tap itself up)
+  await page.evaluate(() => {
+    const at = /** @type {any} */ (window).tapped = {}, chip = document.getElementById('hannesChip');
+    chip.addEventListener('click', e => { at.click = e.timeStamp; at.ring = document.getElementById('hannes').classList.contains('waiting'); }, { capture: true });
+    new MutationObserver(() => { if (at.click !== undefined) at.said ??= performance.now(); }).observe(document.getElementById('hannesText'), { childList: true, characterData: true, subtree: true });
+  });
+  await page.evaluate(() => document.getElementById('hannesChip').click());   // (a tap, made at once: the page's own latency is all that counts)
+  const nextLine = await leads(S4.steps.wire);
+  const tap = await page.evaluate(() => /** @type {any} */ (window).tapped);
+  const goneIn = Math.round(tap.said - tap.click);
+  ok(nextLine && tap.ring && goneIn < 500 && await page.locator('#hannes.waiting').count() === 0, `a tap on his chip: read – the next line comes at once (${goneIn} ms after the tap, the ring was on), the ring is gone`);
   const awake = await page.locator('#wires .w-port:not(.asleep)').evaluateAll(els => els.map(el => `${el.dataset.n}${el.dataset.kind}`).sort());
   ok(JSON.stringify(awake) === '["3out","4in"]' && await asleep('#garageOpen') && await asleep('#buildOpen') && await asleep('#wish'),
     `S4: Víra opens on Hannes's robot with only the battery's and the servo's ports awake (${awake}); the garage, building and the wish sleep`);
