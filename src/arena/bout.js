@@ -13,7 +13,7 @@
      'count'  3 s: the robots stand in their corners (3, 2, 1 …) –
               the one that lost the round before bows first, then
               both swagger (the face-off: src/arena/brain.js) and
-              square up
+              square up; at the bell both are set on their marks
      'fight'  at most 30 s: the brains drive
      'over'   someone won; the loser stops, the winner dances its
               victory dance (its personality's, src/parts/
@@ -364,6 +364,19 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
     return brains[i].faceOff(before, sights[i]);
   }
 
+  /**
+   * The bell: both robots are set on their marks just as the bout began – whole, standing still, a full battery – so the
+   * face-off's swagger and a bow change nothing about how the fight starts (they end where they began, near enough
+   * not to be seen).
+   */
+  function lineUp() {
+    for (let i = 0; i < 2; i++) {
+      powers[i] = createPower(builts[i].robot);
+      renew(i, spots[i]);
+      look(i);
+    }
+  }
+
   /** Pushing forward into the other robot counts a little for points. */
   function pressing(i) {
     const me = sights[i], foe = sights[1 - i], dx = foe.x - me.x, dz = foe.z - me.z, d = Math.hypot(dx, dz) || 1;
@@ -503,6 +516,7 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
     step() {
       const fightTick = state.tick - BOUT.count;
       events.length = 0;
+      if (fightTick === 0) lineUp();
       for (let i = 0; i < 2; i++) {
         orders[i] = idle;
         if (result) orders[i] = after(i);
