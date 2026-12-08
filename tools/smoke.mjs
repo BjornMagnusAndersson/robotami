@@ -762,19 +762,28 @@ try {
   const wiped = await pressThroughWipe(page, () => page.click('#test'), 'up', () => Number(document.getElementById('odometer').dataset.squares) > 0);
   ok(wiped, 'the press was made while the wipe was still on the screen');
   ok(await squares(page) > 0, `⬆ pressed as soon as the hall shows it drives the robot, wipe or no wipe (${await squares(page)} squares)`);
-  // and the other way: back in the workshop the Námskort button answers a tap made while the wipe is still on its way out
-  // (the tap on "Prófa" itself waits for the wipe to end: going to another place is only done one at a time)
-  {
+  // and the other way: back in the workshop, Námskort and "Prófa" answer a tap made while the wipe is still on its way out
+  for (const button of ['#courseOpen', '#test']) {
     const normal = await slowAnimations(page);
     const back = await page.locator('#back').boundingBox();
     await page.mouse.click(back.x + back.width / 2, back.y + back.height / 2);       // (by hand: a slowed button never counts as standing still)
-    await page.waitForFunction(() => document.body.dataset.place === 'shop' && !document.getElementById('veil').hidden && document.querySelector('#courseOpen')?.checkVisibility(), null, { timeout: 60000, polling: 100 });
-    const open = await page.locator('#courseOpen').boundingBox();
-    await page.mouse.click(open.x + open.width / 2, open.y + open.height / 2);
+    await page.waitForFunction(b => document.body.dataset.place === 'shop' && !document.getElementById('veil').hidden && document.querySelector(b)?.checkVisibility(), button, { timeout: 60000, polling: 100 });
+    const box = await page.locator(button).boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     await normal();
-    ok(await page.locator('#course').isVisible(), 'a tap on Námskort made while the wipe is still leaving the hall opens the map');
-    await settled(page, 'shop');
-    await page.click('#course .panel-x');
+    if (button === '#test') {
+      ok(await page.waitForFunction(() => document.body.dataset.place === 'hall', null, { timeout: 30000, polling: 100 }).then(() => true, () => false),
+        'a tap on "Prófa" made while the wipe is still leaving the hall opens the hall again');
+      await settled(page, 'hall');
+      await page.click('#back');
+      await settled(page, 'shop');
+    } else {
+      ok(await page.locator('#course').isVisible(), 'a tap on Námskort made while the wipe is still leaving the hall opens the map');
+      await settled(page, 'shop');
+      await page.click('#course .panel-x');
+      await page.click('#test');                                              // (and into the hall again for the next round)
+      await settled(page, 'hall');
+    }
   }
 
   // 5b. Brautasmiðja (D-155, src/ui/arrange.js): the hall button with the crate over the squares opens it – the drive
