@@ -39,7 +39,8 @@
              them come down hard on its top: a knock there loosens
              bolts, pops a plug, makes a brain dizzy (src/arena/
              effects.js); up again, and again, a few times. Two arms
-             swing together (both hammers at once; with a flipper
+             swing together (both hammers at once; a claw goes only
+             half way up – held high it tips its own robot; with a flipper
              plate that must stay put, picked in turn step by step):
              every arm he built does something
      hunt    (the cable hunt, FIGHTS.md §2: protect your cables) with a
@@ -88,9 +89,9 @@ const SPIN = { side: 0.6, away: 30, room: 5, passes: 3, give: 480 };
 // a dash: from `near` to `far` units apart (middle to middle: touching is ≈ 5.5) it lines up this straight (cosine),
 // backs up for `rev` steps and rams for at most `ram`
 const DASH = { near: 7, far: 20, rev: 12, ram: 45, face: 0.97 };
-// a bonk: up (within `up` radians of straight up) and within `near` units (middle to middle), facing it at least `face`,
+// a bonk: up (within `up` radians of straight up; an arm with a claw on only `claw` of the way from its floor place) and within `near` units (middle to middle), facing it at least `face`,
 // the arm comes down for `down` steps; at most `swings` blows, it gives up after `give` steps
-const BONK = { up: 0.1, near: 6.6, face: 0.85, down: 24, swings: 3, give: 360 };
+const BONK = { claw: 0.5, up: 0.1, near: 6.6, face: 0.85, down: 24, swings: 3, give: 360 };
 // a push's feint: started further than `far` units apart with the other robot facing it at least `faces`, it charges
 // straight at it until `near`, then swerves for `swerve` steps for a spot `wide` units beside it, and would rather come
 // from the side for `side` steps after (a flank)
@@ -479,6 +480,8 @@ export const TACTICS = [
       const { me, plan, tick, c } = m, at = ahead(m), all = hammers(m.mine).filter(a => !me.fx.lost.includes(a.n));
       if (!all.length) { m.done = 'miss'; return; }
       const j = me.arms[all[0].index], arms = all;              // (every arm it has comes down: src/arena/tactics.js armsTo)
+      // (a claw is raised only half way: held high, its weight tips its own robot over – a Lóð wouldn't help then)
+      const top = arms.some(a => m.mine.claws.some(cl => cl.servo === a.index)) ? j.floor * BONK.claw : 0;
       plan.start ??= tick; plan.swings ??= 0;
       plan.busy = true;
       if (me.hitAt > plan.start) plan.hit = true;
@@ -489,9 +492,9 @@ export const TACTICS = [
         return;
       }
       if (plan.swings >= BONK.swings || tick - plan.start > BONK.give) { m.done = plan.hit ? 'ok' : 'miss'; return; }
-      armsTo(m, arms, 0);
+      armsTo(m, arms, top);
       toward(m, at.x, at.z, c.dist > BONK.near ? 1 : 0.4);
-      if (j.at > BONK.up) return;
+      if (j.at > top + BONK.up) return;
       if (!plan.raised) { plan.raised = true; m.note({ kind: 'tell', what: 'raise' }); }
       if (c.dist < BONK.near && c.myFace > BONK.face) { plan.down = tick; m.note({ kind: 'act', what: 'bonk' }); }
     },
