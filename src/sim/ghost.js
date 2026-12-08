@@ -16,7 +16,6 @@ export const GHOST = {
   most: 3600,          // steps kept of one run (a minute)
   rest: 60,            // steps in a row the robot lies still (a second) before its run counts as over
   still: 0.1,         // …under this many units a second
-  side: 5.6,           // units the ghost is drawn to the robot's left, so it stands beside the new run and not in it
 };
 
 /**

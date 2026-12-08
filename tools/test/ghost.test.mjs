@@ -1,17 +1,18 @@
 /* Unit tests for the ghost runs (src/sim/ghost.js): the run before kept as the robot's poses and replayed beside the next –
    what is kept, when a run counts, what the ghost shows at any moment – and with real robots: the same robot driving the
    same way is its own ghost step for step, two robots that differ only in weight lie on the same path, and a robot on the
-   snail falls behind its ghost on the hare. Run: npm test */
+   snail falls behind its ghost on the hare – and the ghost is drawn clear of the robot beside it. Run: npm test */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import '../../src/parts/index.js';
-import { createGhosts, GHOST } from '../../src/sim/ghost.js';
+import { createGhosts } from '../../src/sim/ghost.js';
+import { createGhostDraw, sideways } from '../../src/gfx/ghost.js';
 import { createPoses, blend } from '../../src/sim/poses.js';
 import { EXAMPLES } from '../../src/learn/stage.js';
 import { SLOW } from '../../src/ui/drive.js';
 import { STEP } from '../../src/sim/world.js';
 import { starterRig } from './rig.mjs';
-import { Object3D } from 'three/webgpu';
+import { Object3D, Box3 } from 'three/webgpu';
 
 /** A frame of one body at x (the poses createPoses keeps: position, then rotation). */
 const frame = x => Float32Array.from([x, 0, 0, 0, 0, 0, 1]);
@@ -37,7 +38,6 @@ test('a run is kept from the moment the robot is told to go, and is the ghost on
   assert.equal(ghosts.at().after, ghosts.past.frames[last], 'a ghost that has gone all the way stays where it ended');
   ghosts.for('another');
   assert.equal(ghosts.past, null, 'another lesson starts without a ghost');
-  assert.ok(GHOST.side > 5, 'the ghost is drawn a robot\'s width to the side');
 });
 
 test('a ghost is drawn between two steps of its run, a little to the side', () => {
@@ -81,4 +81,45 @@ test('a ghost replays its run exactly; the same drive heavier lies on the same p
   const snail = await drive(light, SLOW, 3, null);
   const behind = Math.hypot(first[150].x - snail[150].x, first[150].z - snail[150].z);
   assert.ok(behind > 4, `after 2.5 s the snail is ${behind.toFixed(1)} units behind its ghost on the hare: it shows by eye`);
+});
+
+/** Where a robot's parts are in the room now: the box round its own (unbatched) shapes. @param {Object3D} group */
+function roomBox(group) {
+  const box = new Box3(), shape = new Box3();
+  group.updateMatrixWorld(true);
+  group.traverse(o => {
+    const mesh = /** @type {any} */ (o);
+    if (!mesh.isMesh || mesh.isSkinnedMesh) return;
+    if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+    box.union(shape.copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrixWorld));
+  });
+  return box;
+}
+
+test('the ghost stands beside the robot of the new run with floor between them, whatever the two robots\' sizes', async () => {
+  const light = EXAMPLES.hannes(), heavy = EXAMPLES.hannesHeavy();
+  /** A robot standing at the start (facing -z, as the hall's runs start), its pieces drawn where its bodies are. */
+  const standing = async data => {
+    const rig = await starterRig({ data, pos: [0, 0.05, 0], yaw: Math.PI });
+    for (let i = 0; i < 30; i++) { rig.w.step(); rig.bot.remember(); }
+    const poses = rig.bot.snapshot();
+    rig.built.bodies.forEach((b, i) => blend(poses, poses, i, b.node, 0));
+    return { built: rig.built, poses };
+  };
+  const wide = sideways((await standing(heavy)).built), narrow = sideways((await standing(light)).built);
+  assert.ok(wide.left - wide.right > narrow.left - narrow.right + 1, `two battery boxes on its sides make it wider (${(wide.left - wide.right).toFixed(1)} against ${(narrow.left - narrow.right).toFixed(1)} units)`);
+  for (const [robot, past] of [[heavy, light], [heavy, heavy], [light, heavy]]) {
+    const now = await standing(robot), was = await standing(past), scene = new Object3D();
+    const draw = createGhostDraw(scene, () => {}, now.built);
+    draw.set({ robot: past });
+    draw.place({ before: was.poses, after: was.poses }, 0, Math.PI);
+    const ghost = roomBox(scene), real = roomBox(now.built.group);
+    const gap = real.min.x - ghost.max.x;                     // (facing -z, the robot's left is -x)
+    assert.ok(gap > 1.2 && gap < 2.5, `${past.id} beside ${robot.id}: ${gap.toFixed(2)} units of floor between the robot and its ghost`);
+    let shells = 0;
+    scene.traverse(o => { if (/** @type {any} */ (o).isMesh && o.visible && /** @type {any} */ (o).material.colorWrite === false) shells++; });
+    assert.ok(shells > 0, 'the ghost draws its depth first, so only its outer shell glows');
+    draw.dispose();
+    assert.equal(scene.children.length, 0, 'and it is gone when taken away');
+  }
 });
