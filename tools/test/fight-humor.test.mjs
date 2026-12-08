@@ -21,7 +21,7 @@ import * as physics from '../../src/sim/world.js';
 import { buildRobot } from '../../src/parts/build.js';
 import { createBout, BOUT } from '../../src/arena/bout.js';
 import { createFight } from '../../src/arena/fight-rounds.js';
-import { SHOW, FACE, FLAIR, STYLES } from '../../src/arena/brain.js';
+import { SHOW, FACE, FLAIR, STYLES, LUCHA } from '../../src/arena/brain.js';
 import { characterOf } from '../../src/parts/personality.js';
 import { readdirSync, readFileSync } from 'node:fs';
 import { SHOWN } from '../../src/arena/show.js';
@@ -117,15 +117,15 @@ test('taunts: after a won exchange a showy robot shows off a moment – away fro
       while (!bout.result && bout.tick < BOUT.count + BOUT.fight + 1) {
         bout.step();
         for (const e of bout.events) {
-          if (e.kind === 'show' && e.what === 'comeon') since[e.robot] = -1;   // (the "come on!" rock is a show of its own)
-          if (e.kind !== 'show' || e.what !== 'taunt') continue;
+          if (e.kind === 'show' && ['comeon', 'stare', 'angry'].includes(e.what)) since[e.robot] = -1;   // (the "come on!" rock, the stare-down and the angry look are shows of their own)
+          if (e.kind !== 'show' || (e.what !== 'taunt' && e.what !== 'crowd')) continue;   // (a taunt, or playing to the crowd)
           why[e.why] = (why[e.why] ?? 0) + 1;
           if (e.robot === 1) by[foe]++;
           assert.ok(bout.sights[e.robot].edge > SHOW.edge - 0.3, `seed ${seed}: it taunts away from the edge (${bout.sights[e.robot].edge.toFixed(2)})`);
           since[e.robot] = bout.tick;
         }
         bout.tactics.forEach((t, i) => {
-          if (t === 'show' && since[i] >= 0) assert.ok(bout.tick - since[i] <= SHOW.taunt + 1, `seed ${seed}: a taunt is over in ${SHOW.taunt} steps`);
+          if (t === 'show' && since[i] >= 0) assert.ok(bout.tick - since[i] <= Math.max(SHOW.taunt, LUCHA.crowd.ticks) + 1, `seed ${seed}: a taunt is over in ${Math.max(SHOW.taunt, LUCHA.crowd.ticks)} steps`);
         });
       }
       bout.dispose();

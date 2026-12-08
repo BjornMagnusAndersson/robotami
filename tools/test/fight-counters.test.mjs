@@ -158,7 +158,7 @@ test('the show: the winner cheers and dances its own victory dance, a showy brai
     if (JSON.stringify(bout.log.filter(e => e.kind === 'beep' && e.robot === winner).map(e => e.note)) === JSON.stringify(tune)) seen.danced++;
     const has = (kind, what) => bout.log.some(e => e.kind === kind && (e.what === what || e.key === what));
     seen.bouts++;
-    if (has('show', 'taunt')) seen.taunt++;
+    if (has('show', 'taunt') || has('show', 'crowd')) seen.taunt++;                    // (a taunt, or playing to the crowd: lucha libre)
     if (bout.log.some(e => e.kind === 'show' && e.what === 'cheer' && e.robot === bout.result.winner)) seen.cheer++;
     if (has('say', 'annHello')) seen.hello++;
     if (bout.log.some(e => e.kind === 'fx' && e.fx === 'flipped' && e.on)) { seen.flipped++; if (has('say', 'annFlip')) seen.flip++; }
@@ -170,7 +170,7 @@ test('the show: the winner cheers and dances its own victory dance, a showy brai
   assert.equal(seen.cheer, seen.bouts, 'every winner cheers');
   assert.equal(seen.danced, seen.bouts, 'and dances its own victory dance, every note of it');
   assert.equal(seen.hello, seen.bouts, 'every bout starts with Hannes\'s welcome');
-  assert.ok(seen.taunt >= 1, 'a robot that went down gets taunted now and then');
+  assert.ok(seen.taunt >= 1, 'a robot that went down gets taunted now and then (or the winner of the moment plays to the crowd)');
   assert.ok(seen.flipped >= 1 && seen.flip === seen.flipped, 'every bout with a flip gets it called');
   for (const key of ['annHello', 'annBang', 'annFlip', 'annUp', 'annClose', 'annCrane']) assert.ok(T.hannesSays[key], `Hannes has words for ${key}`);
 });

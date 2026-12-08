@@ -83,9 +83,9 @@ test('no robot sinks into the ring: no piece under the canvas, none pressed deep
 });
 
 test('a round on points is judged by what he saw; its deciding moment is the winner\'s best moment, a ring-out\'s the push over the edge', async () => {
-  // starter vs Kubbur, fight seed 35: its first round goes the whole 30 s (src: private/fight-fix-tools/seeds.mjs)
-  const { builts, styles } = pair('starter', 'kubbur');
-  const bout = await createBout({ physics, builts, styles, seed: roundSeed(35, 1) });
+  // starter vs Flippi, fight seed 50: its first round goes the whole 30 s (the smoke's fight too)
+  const judged = pair('starter', 'flippi');
+  const bout = await createBout({ physics, ...judged, seed: roundSeed(50, 1) });
   while (!bout.result) bout.step();
   const r = bout.result;
   assert.equal(r.how, 'points', 'the round went the whole time');
@@ -100,6 +100,7 @@ test('a round on points is judged by what he saw; its deciding moment is the win
   bout.dispose();
   // ring-outs: the deciding moment is the step the loser's middle went past the edge (it was on the canvas before it)
   let outs = 0;
+  const { builts, styles } = pair('starter', 'kubbur');
   for (const seed of [0, 1, 2, 3]) {
     const b = await createBout({ physics, builts, styles, seed: roundSeed(seed, 1) });
     const edges = [];
