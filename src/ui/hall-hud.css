@@ -90,17 +90,8 @@
 
   /* the toolbox, under them, and what is folded into it: a grid of 72 px buttons growing left and down from its corner
      (right edge, --step apart); the measuring tools below, up to four across */
-  #toolbox {
-    display: grid; place-items: center; position: fixed; right: var(--edge); top: var(--sy); width: var(--btn); height: var(--btn);
-    min-width: 0; min-height: 0; padding: 0; border-radius: 18px; color: var(--cyan-hi); background: var(--panel);
-    border: 2px solid rgba(63, 216, 255, .6); box-shadow: 0 0 16px rgba(63, 216, 255, .22);
-  }
+  #toolbox { display: grid; position: fixed; right: var(--edge); top: var(--sy); width: var(--btn); height: var(--btn); }   /* (its look: drive.css) */
   #toolbox .icon { width: 46px; height: 46px; }
-  #toolbox[aria-expanded=true], #drive:has(#measure [data-tool][aria-pressed=true], #programPanel:not([hidden])) #toolbox, body:has(#gardenCard:not([hidden])) #toolbox {
-    color: var(--gold); border-color: var(--gold); background-color: rgba(60, 44, 8, .85);
-    box-shadow: 0 0 22px rgba(255, 194, 71, .5), inset 0 0 16px rgba(255, 194, 71, .22);
-  }
-  #drive.dancing #toolbox { display: none; }
   #drive :is(#arrangeOpen, #garden, #tidy, #dance, #programs) {
     position: fixed; display: none; width: var(--btn); height: var(--btn); min-width: 0; min-height: 0; padding: 0; border-radius: 18px;
     right: calc(var(--edge) + var(--c, 0) * var(--step)); top: calc(var(--sy) + var(--r, 0) * var(--step));

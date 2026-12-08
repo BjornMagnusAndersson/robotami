@@ -21,8 +21,6 @@
   box-shadow: 0 0 24px rgba(255, 194, 71, .6), inset 0 0 18px rgba(255, 194, 71, .3);
 }
 #measure .m-kit button[hidden] { display: none; }
-/* the toolbox button holds the kit on an upright phone and shows nowhere else (phone.css) */
-#measure .m-kit .m-box { display: none; }
 
 
 /* the hill's marks: a round tap button over each tile (its colour in --tint), round, 96 px (ui/measure.js hill: no smaller than 72 px, nearer each other on a small screen); a sleeping one
