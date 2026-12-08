@@ -988,8 +988,9 @@ test('chapter 1, a fair test: Hannes shows two runs, then the card asks – then
   first.hall?.leave();
   assert.equal(first.lesson.phase, 'step');
   assert.equal(first.lesson.step.say, 'weight', 'both runs watched: the card asked, the guess is made, the snail is next');
-  assert.equal(record.predict.test[0], first.lesson.tally[0], 'the card shows the pins of the first run');
-  assert.ok(record.predict.test[1] >= 8 && record.predict.test[1] - record.predict.test[0] >= 5, `and the second run's: ${record.predict.test}`);
+  const [shown, other] = first.lesson.shows;
+  assert.equal(shown, first.lesson.tally[0], 'the card shows the pins of the first run');
+  assert.ok(other >= 8 && other - shown >= 5, `and the second run's: ${first.lesson.shows}`);
   // "start again" in a run of his own sets that run up anew – it never takes him back to Hannes's runs
   const again = setUp(record, { guess: 'speed' });
   await play(again, [['drive', 0, 0, 12], ['drive', 0, 0, 12], ['pace', 'slow'], ['drive', 1, 0, 0.1], ['reset'], ['drive', 0, 0, 0.2]]);

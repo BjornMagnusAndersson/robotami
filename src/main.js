@@ -550,20 +550,25 @@ async function boot() {
 
   /**
    * A lesson put another of Hannes's ready robots on the workbench while he is in the hall (a step's `robot`: the same robot with
-   * two battery boxes more, or without): the hall gets a drive of it, the lesson still watching and the speed switch as it was, and
-   * a pop of sparks marks where parts came or went. No wipe: the robot stands where it stood.
+   * two battery boxes more, or without): under a quick wipe (the old robot's graphics programs go with it, and the new one's are
+   * built again while the screen is covered) the hall gets a drive of it, the lesson still watching and the speed switch as it was –
+   * and, the wipe gone, a pop of sparks marks where parts came or went. He never leaves the hall: the robot stands where it stood.
    */
   async function refit() {
     const place = places.hall, old = place.drive, robot = bench.robot;
-    if (here !== place || old.robotData === robot) return;
+    if (here !== place || old.robotData === robot || moving) return;
+    moving = true;
+    veilAt(1);
+    await veil(true, '');
     const now = robot.parts.map(p => p.n), was = old.robotData.parts.map(p => p.n);
     const gone = old.pointsOf(was.filter(n => !now.includes(n)));
     old.leave();
     await freshDrive(place);
     await place.drive.teach(course.hall(), course.kit(), course.won(), course.wonToday(), true);
     place.drive.enter();
-    place.drive.pop([...gone, ...place.drive.pointsOf(now.filter(n => !was.includes(n)))]);
     await frames(2);
+    await uncover();
+    place.drive.pop([...gone, ...place.drive.pointsOf(now.filter(n => !was.includes(n)))]);
   }
 
   /**

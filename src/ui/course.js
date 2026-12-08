@@ -573,7 +573,7 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
     const { predict } = lesson.record, text = name => lineOf(lesson.key(name));
     /** A choice's words: its own – or, a flag's distance, that many squares ('5 reitir': the lesson's [one, many] pair). */
     const words = c => (predict.flag ? byCount(W[lesson.record.id].squares, +c.slice(1)).replace('{n}', c.slice(1)) : text(`choices.${c}`));
-    guessCard.innerHTML = `<h2>${W.guess}</h2>${predict.test ? setupsSvg(predict.test, ['weight', 'speed']) : ''}<p>${text('ask')}</p><div class="l-choices">${lesson.choices.map(c =>
+    guessCard.innerHTML = `<h2>${W.guess}</h2>${lesson.shows.length === 2 ? setupsSvg(lesson.shows, ['weight', 'speed']) : ''}<p>${text('ask')}</p><div class="l-choices">${lesson.choices.map(c =>
       `<button data-choice="${c}">${pictureSvg(choicePicture(predict, c))}<span>${words(c)}</span></button>`).join('')}</div>`;
     guessCard.classList.toggle('low', !!predict.flag || !!lesson.record.stage.seesaw);   // (the flag and the floor's squares – the seesaw and its crates – stay in sight above it)
     guessCard.hidden = false;

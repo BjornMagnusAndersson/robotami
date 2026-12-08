@@ -951,7 +951,7 @@ export const T = {
       steps: {
         lightSlow: 'Fyrst létt og hægt. Horfðu!',    // CHECK  "first light and slow. watch!" (the robot drives itself to Hannes's line)
         heavyFast: 'Nú þyngra og hraðar. Horfðu!',   // CHECK  "now heavier and faster. watch!" (two battery boxes pop on, the switch goes to the hare)
-        weight: 'Hmm, tvennt breyttist! Prófum þyngdina.', // CHECK  "hmm, two things changed! let's test the weight." (only the speed switch is awake: the snail, as in the first run)
+        weight: 'Tvennt breyttist! Prófum þyngdina.',  // CHECK  "two things changed! let's test the weight." (only the speed switch is awake: the snail, as in the first run)
         heavySlow: 'Þungur og hægur. Ýttu á örina!',  // CHECK  "heavy and slow. tap the arrow!" (the robot drives itself to Hannes's line)
         off: 'Rafhlöður burt! Ýttu á hérann.',      // CHECK  "batteries off! tap the hare." (the boxes pop off, only the speed switch is awake)
         lightFast: 'Léttur og hraður. Ýttu á örina!', // CHECK  "light and fast. tap the arrow!"

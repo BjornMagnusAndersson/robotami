@@ -16,7 +16,7 @@ import { blend } from '../sim/poses.js';
 import { ghostly } from './holo.js';
 
 const GAP = 1.6;           // units of floor between the robot and its ghost (most of a square)
-const TAG = 7.5;           // units over the ghost's body origin (the floor under it) where its tag hangs: over the tallest robot of Hannes's
+const TAG = 10;            // units over the ghost's body origin (the floor under it) where its tag hangs: clear over the tallest robot of Hannes's
 
 let shellMaterial = null;  // the ghost's depth-only material (made the first time it is asked for)
 

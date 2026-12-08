@@ -235,7 +235,7 @@ type LessonStep = {
   done: { check: string } & Record<string, any>; guess?: boolean; after?: string | Record<string, string>; tally?: boolean; spoilt?: string | LessonLine; robot?: string; row?: Block[];
   pass?: number; back?: string; missed?: string | Record<string, string>; close?: string; loopless?: string; sweep?: boolean; hint?: LessonLine | LessonLine[];
   poor?: { part: string; best: string[]; line: LessonLine };
-  slow?: { say: string; point?: string; icon?: string }; toys?: LessonToy[]; stage?: Partial<LessonRecord['stage']>; stays?: boolean; fresh?: boolean; runs?: { slow: boolean };
+  slow?: { say: string; point?: string; icon?: string }; toys?: LessonToy[]; stage?: Partial<LessonRecord['stage']>; stays?: boolean; fresh?: boolean; runs?: { slow: boolean }; shows?: boolean;
 };
 
 /** One lesson as data (src/learn/lessons/, LEARNING.md §2): see the top of src/learn/lessons/smidjan.js. */
@@ -245,7 +245,7 @@ type LessonRecord = {
     robot: string; needs?: string; toys?: LessonToy[]; tools?: Tools; ghost?: boolean | 'first'; start?: string; finish?: number[]; line?: number; rival?: string; share?: number[]; seesaw?: LessonSeesaw;
     lab?: { goal?: number[]; crates?: number[][]; strip?: boolean; delay?: number; spots?: number[][]; coloured?: boolean; turned?: boolean };
   };
-  predict?: { choose?: string[]; flag?: number[]; answer?: string; ranges?: Record<string, number[]>; squares?: Record<string, number[]>; pictures?: string; result: string; test?: number[] };
+  predict?: { choose?: string[]; flag?: number[]; answer?: string; ranges?: Record<string, number[]>; squares?: Record<string, number[]>; pictures?: string; result: string };
   steps: LessonStep[]; words?: string; keep?: boolean; prize?: string;
   why: { anim: string };
   levels?: Record<number, Partial<LessonRecord>>;

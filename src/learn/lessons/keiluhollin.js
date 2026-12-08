@@ -109,10 +109,8 @@ const HEAVY = /** @type {LessonToy} */ ({ kind: 'heavyBall', at: 'front', ahead:
 const pushed = (turn, hold) => [...(turn ? [['drive', 0, Math.sign(turn), Math.abs(turn)]] : []), ['drive', 1, 0, hold], ['drive', 0, 0, 10]];
 
 // Sanngjörn prófun: the line Hannes's robot lets go at (z of its front: the head pin stands at −3, so on the hare it rolls on
-// into the pins and on the snail it stops with only the first ones touched), and the pins Hannes's own test knocked: light
-// on the snail, heavy on the hare (tools/test/lessons.test.mjs plays both)
+// into the pins and on the snail it stops with only the first ones touched: tools/test/lessons.test.mjs plays all four pairs)
 const FAIR_LINE = -2;
-const HANNES_TEST = [1, 9];
 const LET_GO = { check: 'pinsDown', min: 1, auto: true, z: FAIR_LINE };   // a run to Hannes's line: the robot drives itself there, then the pins settle
 
 /**
@@ -222,10 +220,10 @@ export const KEILUHOLLIN = [
     // itself) on the hare; the question comes after. Then the player's own two runs change one thing each (no steering: a fair
     // test is the same every time). The first run stays as a faint ghost beside all the others, so they are compared by eye.
     stage: { robot: 'example:hannes', start: 'lane', ghost: 'first' },
-    predict: { choose: ['weight', 'speed', 'unsure'], answer: 'speed', result: 'answer', test: HANNES_TEST },
+    predict: { choose: ['weight', 'speed', 'unsure'], answer: 'speed', result: 'answer' },
     steps: [
-      watched('lightSlow', true, { tally: true, after: 'few' }),
-      watched('heavyFast', false, { robot: 'example:hannesHeavy', after: 'won' }),
+      watched('lightSlow', true, { tally: true, shows: true, after: 'few' }),   // (the two runs Hannes shows go on the guess card, what they really knocked)
+      watched('heavyFast', false, { robot: 'example:hannesHeavy', shows: true, after: 'won' }),
       { ...pace(true), say: 'weight', guess: true, fresh: true },
       fairRun('heavySlow', { after: 'little' }),
       { ...pace(false), say: 'off', robot: 'example:hannes' },

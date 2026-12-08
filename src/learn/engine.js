@@ -143,7 +143,7 @@ export function createLesson({ lesson, band, flag = null, say, onStep = () => {}
   /** @type {string | number} */
   let result = '';                                       // what happened, once done (RESULTS)
   // what the notebook's result is made from (RESULTS): the facts, what the guess's step measured (its first try) and every try
-  const seen = { facts: null, robot: /** @type {SavedRobot | null} */ (null), measured: /** @type {string | number} */ (0), tried: false, tally: /** @type {number[]} */ ([]) };
+  const seen = { facts: null, robot: /** @type {SavedRobot | null} */ (null), measured: /** @type {string | number} */ (0), tried: false, tally: /** @type {number[]} */ ([]), shows: /** @type {number[]} */ ([]) };
 
   /**
    * The text key of one of this lesson's lines: the band's own words when the record has some (`words`, e.g. 'b2':
@@ -157,6 +157,9 @@ export function createLesson({ lesson, band, flag = null, say, onStep = () => {}
 
   /** True when the open step is one Hannes does a part of in the hall himself (`fresh`, `runs`). */
   const hands = () => !!(steps[index].fresh || steps[index].runs);
+
+  /** True when the open step sets the hall up itself: Hannes's part in it (hands), or his ready robot put on (`robot`) – the hall is not the step's until its line is said. */
+  const settingUp = () => hands() || !!steps[index].robot;
 
   /** True when this lesson has line `name` (its band's own, or its own). @param {string} name */
   const has = name => lineOf(key(name)) !== key(name);
@@ -197,6 +200,7 @@ export function createLesson({ lesson, band, flag = null, say, onStep = () => {}
     const step = steps[index];
     if (step.guess && !seen.tried) { seen.measured = check.result; seen.tried = true; }
     if (step.tally) seen.tally.push(+check.result);
+    if (step.shows) seen.shows.push(+check.result);
     if (step.back && (check.short || (step.pass !== undefined && +check.result < step.pass))) {
       misses++;
       if (step.sweep) sweeps++;
@@ -245,6 +249,8 @@ export function createLesson({ lesson, band, flag = null, say, onStep = () => {}
     get result() { return result; },
     /** What each try measured (the steps marked `tally`, in order). @returns {number[]} */
     get tally() { return seen.tally; },
+    /** What the two runs he watched measured (the steps marked `shows`, in order): the pins the guess card draws under the two set-ups. @returns {number[]} */
+    get shows() { return seen.shows; },
     /**
      * True when his guess matched what happened: the same choice, or – for a measured result – the result inside the
      * guessed choice's range (false also when there was no guess).
@@ -334,7 +340,7 @@ export function createLesson({ lesson, band, flag = null, say, onStep = () => {}
      * open one, back to (not past) one that asked for it – and the guess stays made.
      */
     again() {
-      if (phase !== 'step' || steps[index].place !== 'hall' || (hands() && spoken !== opened)) return;   // (a step Hannes sets up himself: the hall getting ready for it is no start again)
+      if (phase !== 'step' || steps[index].place !== 'hall' || (settingUp() && spoken !== opened)) return;   // (a step that sets the hall up itself: the hall getting ready for it is no start again)
       if (check.again) { check.again(); after(); return; }
       if (steps[index].fresh) { check = makeCheck(steps[index].done, here); spoiltTold = false; return; }   // (a step that sets the hall up itself: the same step, its try anew)
       let first = index;
@@ -344,7 +350,7 @@ export function createLesson({ lesson, band, flag = null, say, onStep = () => {}
 
     /** One physics step in the hall or the lab: its look (src/learn/look.js); a spoilt try is told once. @param {HallLook | LabLook} look */
     see(look) {
-      if (phase !== 'step' || (hands() && spoken !== opened)) return;   // (a step Hannes sets up himself hears the hall only once its line is said: the hall is as the last step left it until then)
+      if (phase !== 'step' || (settingUp() && spoken !== opened)) return;   // (a step that sets the hall up itself hears it only once its line is said: the hall is as the last step left it until then)
       check.see(look);
       const step = steps[index], spoilt = typeof step.spoilt === 'string' ? { say: step.spoilt } : step.spoilt;
       if (check.spoilt && spoilt && !spoiltTold) {
