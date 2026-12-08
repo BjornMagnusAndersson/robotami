@@ -281,8 +281,8 @@ export const T = {
     home: 'Raða aftur',                             // CHECK  "arrange again": the hall back the way it was built
     turn: 'Snúa',                                   // CHECK  "turn": a quarter turn for the thing he picked (screen readers)
     bin: 'Taka burt',                               // CHECK  "take away": the bin – the thing he picked or drags leaves the hall (screen readers)
-    // the tray of things he can add (screen readers): a crate, a pin, a ball, a cone, a ramp, a low wall
-    add: { crate: 'Kassi', pin: 'Keila', ball: 'Bolti', cone: 'Umferðarkeila', ramp: 'Skábraut', wall: 'Veggur' }, // CHECK
+    // the tray of things he can add (screen readers): a crate, a pin, a ball, a cone, a ramp, a low wall, a bin and a ring (balls thrown into them count)
+    add: { crate: 'Kassi', pin: 'Keila', ball: 'Bolti', cone: 'Umferðarkeila', ramp: 'Skábraut', wall: 'Veggur', bin: 'Karfa', ring: 'Hringur' }, // CHECK
     // his three courses (screen readers)
     courses: ['Braut 1', 'Braut 2', 'Braut 3'],     // CHECK  "course 1, 2, 3"
   },
