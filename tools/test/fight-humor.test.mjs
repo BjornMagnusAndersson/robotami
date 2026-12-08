@@ -12,6 +12,7 @@
    - a push from afar now and then is a feint – straight at it, the swerve, then in from the side;
    - the cable hunt: robots eye a plug and go for it (one by a claw or a flipper is left alone); every hunt ends; a claw
      closing with a plug in its mouth pulls it out;
+   - every show note the bouts can make has a picture (SHOWN) and a word that exists – no empty bubble, no bow by accident;
    - the same seed gives the same show, line for line. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -22,6 +23,9 @@ import { createBout, BOUT } from '../../src/arena/bout.js';
 import { createFight } from '../../src/arena/fight-rounds.js';
 import { SHOW, FACE, FLAIR, STYLES } from '../../src/arena/brain.js';
 import { characterOf } from '../../src/parts/personality.js';
+import { readdirSync, readFileSync } from 'node:fs';
+import { SHOWN } from '../../src/arena/show.js';
+import { T } from '../../src/text/is.js';
 import { robotByName, runBout, humorTable } from '../fight.mjs';
 
 /** Robots by name (tools/fight.mjs robotByName), built, with their brain styles. */
@@ -205,6 +209,19 @@ test('a claw closing with the other robot\'s plug in its mouth pulls it out: his
   console.log(`  starter (keen) against Flippi, 30 bouts: ${JSON.stringify(got)}`);
   assert.ok(got.pinches >= 1, 'it pinches at a plug');
   assert.ok(got.pulled >= 1 && got.pops >= 1, 'and pulls it out');
+});
+
+test('every show note the bouts can make is shown: a case of SHOWN, a bubble with words, a name for the hunt tactic', () => {
+  const dir = new URL('../../src/arena/', import.meta.url), found = new Set();
+  for (const file of readdirSync(dir).filter(f => f.endsWith('.js'))) {
+    for (const [, what] of readFileSync(new URL(file, dir), 'utf8').matchAll(/kind: 'show', what: '([a-z]+)'/g)) found.add(what);
+  }
+  assert.deepEqual([...found].sort(), Object.keys(SHOWN).sort(), 'the notes the code makes are exactly the ones the picture knows');
+  for (const [what, shown] of Object.entries(SHOWN)) {
+    if (shown.bubble) assert.ok(T.fight.bubbles[shown.bubble], `${what}: its bubble has words`);
+    assert.ok(shown.bubble || shown.act || shown.glance, `${what} is shown somehow`);
+  }
+  assert.ok(T.fight.tactics.hunt);
 });
 
 test('the same seed gives the same show, line for line', async () => {

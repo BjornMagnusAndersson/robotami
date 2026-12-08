@@ -107,7 +107,7 @@ import { play, hum, NOTES } from '../core/sound.js';
 import { feel } from '../core/feel.js';
 import { playFanfare } from '../core/music.js';
 import { SONGS } from '../core/songs.js';
-import { buildRobot, disposeRobot } from '../parts/build.js';
+import { buildRobot, disposeRobot, pieceOf } from '../parts/build.js';
 import { createWires } from '../gfx/cable.js';
 import { createGadgets } from '../gfx/gadgets.js';
 import { createCharacter } from '../gfx/character.js';
@@ -118,7 +118,7 @@ import { BOUT } from '../arena/bout.js';
 import { createFight as createRounds, fightOver, ROUNDS } from '../arena/fight-rounds.js';
 import { ROSTER, FIRST_FOE } from '../arena/roster.js';
 import { TOP, HALF, ROPES, edgeOf, RING } from '../arena/ring.js';
-import { ANNOUNCE } from '../arena/show.js';
+import { ANNOUNCE, SHOWN } from '../arena/show.js';
 import { tipFor, cornerTipFor } from '../arena/tips.js';
 import { ADDS, answerFor, withAdds, wantsHint } from '../arena/answers.js';
 import { titleOf, ringName, flavourOf } from '../arena/titles.js';
@@ -162,13 +162,14 @@ const FOLLOW = 0.45;                                // the camera looks this sha
 const ENTRANCE = { drops: [0.6, 3.3], fog: 0.5, fall: 0.45, high: 10, squash: 0.25, back: 5, swig: 5.4, end: 8.6, beats: 2, fountains: 3 };
 const TUNES = ['entrance', 'rival'];                // each corner's jingle (src/core/songs.js): his robot's, the other's
 // how long a face shows a moment (seconds): determined at the bell, happy after a shove or a taunt, happy through the
-// victory dance, proud or shy through the bow, pleased with its entrance
-const MOOD_S = { bell: 2.5, shove: 1.5, taunt: 2, dance: 4, bow: 2.5, entrance: 2 };
+// victory dance, proud or shy through the bow, pleased with its entrance; a face-off, a "come on", a feint and a popped plug (SHOWN)
+const MOOD_S = { bell: 2.5, shove: 1.5, taunt: 2, cheer: 4, bow: 2.5, entrance: 2, faceoff: 2, comeon: 1.5, feint: 1.5, pop: 2 };
 const HEAD = 2.2;                                   // dizzy stars circle this high over a robot's main body
 const SLOW = { speed: 0.3, time: 1.2 };             // a robot going over: the bout plays at this speed for this long (seconds)
 // the icon of each of Hannes the announcer's calls (src/arena/show.js)
 const CALLS = { fightHello: 'ring', annHello: 'ring', annBang: 'bolt', annFlip: 'star', annUp: 'smile', annClose: 'warning', annCrane: 'ring', annClinch: 'wheel', annPart: 'ring' };
 const UP = new Vector3(0, 1, 0);
+const plug = new Vector3();                         // (where a plug a robot is after is, for its eyes)
 const DOWN = 0.3;
 // his robot's swig of oil: the camera cuts to a close look at its face and the can – from `far` units in front of it,
 // turned `turn` radians aside, `high` units over the point it looks at, `over` units over where the can pours – and
@@ -458,6 +459,25 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
     }
   }
 
+  /**
+   * One show note of robot i (SHOWN says what each is): its bubble, a move of its personality or a bow, its face for a
+   * moment, a glance of its eye screen at the plug it is after (part e.n of the other robot), and a honk if it is in it.
+   * @param {number} i
+   * @param {Record<string, any>} e
+   */
+  function showNote(i, e) {
+    const f = pair()[i], what = SHOWN[e.what];
+    if (what.bubble) ui.bubble(i, what.bubble);
+    if (what.act) f.character.act(f.who[what.act], calm());
+    if (what.bow) f.character.bow(calm());
+    if (what.mood) f.character.mood(what.bow && f.face === 'shy' ? 'shy' : what.mood, MOOD_S[e.what]);   // (a shy robot bows shyly)
+    if (what.glance) {
+      const foe = pair()[1 - i], part = foe.built.parts.find(p => p.n === e.n);
+      if (part) f.gadgets.glance(pieceOf(foe.built, part).getWorldPosition(plug));
+    }
+    if (e.move === 'honk') honk(i);
+  }
+
   /** Robot i honks: its horns jump, and the sound. */
   function honk(i) { pair()[i].gadgets.honk(); play('honk'); }
 
@@ -487,11 +507,7 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
         hannes.say('info', 'annPart', { icon: CALLS.annPart });
         for (const s of bout.sights) ring.fx.beam({ x: s.x, y: TOP, z: s.z });
       } else if (e.kind === 'show') {
-        ui.bubble(i, e.what);
-        if (e.what === 'taunt') { f.character.act(f.who.taunt, calm()); f.character.mood('happy', MOOD_S.taunt); }
-        else if (e.what === 'cheer') f.character.mood('happy', MOOD_S.dance);
-        else { f.character.bow(calm()); f.character.mood(f.face === 'shy' ? 'shy' : 'proud', MOOD_S.bow); }
-        if (e.move === 'honk') honk(i);
+        showNote(i, e);
       } else if (e.kind === 'beep') {
         play('note', 0.8, NOTES[e.note]);
         if (f.gadgets.horns) { f.gadgets.honk(); play('honk', 0.5, NOTES[e.note] / 2); }   // (its horns honk the tune an octave lower)

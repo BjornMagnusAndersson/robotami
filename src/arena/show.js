@@ -58,3 +58,22 @@ export function createAnnouncer(note) {
     },
   };
 }
+
+/**
+ * What the picture does for each show note of a robot (`{ kind: 'show', what }` in the bout's log; src/scenes/fight.js
+ * plays it): bubble = the little speech bubble (T.fight.bubbles), act = a move of its personality (`taunt`), bow = it
+ * bows, mood = its face for a moment (`MOOD_S` there), glance = its eye screen looks at the part the note names. A
+ * note with no entry here would show an empty bubble: tools/test/fight-humor.test.mjs checks that every note the
+ * bouts can make has one.
+ * @type {Record<string, { bubble?: string, act?: 'taunt', bow?: boolean, mood?: string, glance?: boolean }>}
+ */
+export const SHOWN = {
+  taunt: { bubble: 'taunt', act: 'taunt', mood: 'happy' },
+  cheer: { bubble: 'cheer', mood: 'happy' },
+  bow: { bubble: 'bow', bow: true, mood: 'proud' },
+  faceoff: { act: 'taunt', mood: 'determined' },
+  comeon: { bubble: 'comeon', mood: 'determined' },
+  feint: { bubble: 'feint', mood: 'happy' },
+  hunt: { glance: true },
+  pop: { bubble: 'pop', mood: 'happy' },
+};
