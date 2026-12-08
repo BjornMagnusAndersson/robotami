@@ -2717,7 +2717,9 @@ try {
         const kitState = freshState();
         for (const id of LESSONS.keys()) kitState.learning.lessons[id] = { t: 1, d: '2026-12-05' };
         kitState.lab.shelf = sampleShelf(3);
+        kitState.settings.vibration = 2;
         page = await newPage(browser, { width, height, touch: true, date: QUIET_DAY });
+        await page.addInitScript(() => { window.buzzes = []; navigator.vibrate = pattern => { window.buzzes.push(pattern.join()); return true; }; });   // (the honk is felt: listen for it)
         await seed(page, url, { [KEY]: JSON.stringify({ ...kitState, ...(robot && { robots: [robot] }) }) });
         await start(page);
         await page.waitForTimeout(800);
@@ -2775,6 +2777,34 @@ try {
         await page.context().close();
       }
     }
+  }
+
+  // 23q. a lesson step about the worlds on a phone (Vogin, c7-scale: "pick the Moon"): the tray opens by itself so the worlds
+  //      are in sight and Hannes can point at the Moon; a pick moves on to Mars, and the tray is open for that step too
+  {
+    const jobState = freshState();
+    for (const id of LESSONS.keys()) if (id !== 'c7-scale') jobState.learning.lessons[id] = { t: 1, d: '2026-12-05' };
+    page = await newPage(browser, { width: 390, height: 844, touch: true, date: QUIET_DAY });
+    await seed(page, url, { [KEY]: JSON.stringify(jobState) });
+    await start(page);
+    await page.waitForTimeout(800);
+    await page.click('#courseOpen');
+    await page.click('#course [data-lesson="c7-scale"]');
+    await page.click('#lessonGo');
+    await page.waitForSelector('#lessonGuess:not([hidden]) .l-choices button', { timeout: 10000 }).then(() => page.click('#lessonGuess .l-choices button >> nth=0')).catch(() => {});
+    await page.click('#test');
+    await settled(page, 'hall');
+    const said = key => page.waitForFunction(text => document.querySelector('#hannesText')?.textContent === text, T.lessons['c7-scale'].steps[key], { timeout: 60000 }).then(() => true, () => false);
+    ok(await said('moon'), 'c7-scale on a phone: Hannes asks for the Moon');
+    await page.waitForTimeout(1200);
+    const moon = await page.locator('#drive [data-planet=moon]').isVisible(), tray = await page.locator('#drive.tools').count();
+    ok(moon && tray === 1 && (await phoneHudProblems(page, { open: true })).length === 0, `c7-scale on a phone: the tray opened by itself, the Moon is in sight and nothing lies on anything (moon ${moon}, tray ${tray})`);
+    await page.click('#drive [data-planet=moon]');
+    ok(await said('mars'), 'c7-scale on a phone: the Moon picked, Hannes asks for Mars');
+    await page.waitForTimeout(1200);
+    ok(await page.locator('#drive [data-planet=mars]').isVisible(), 'c7-scale on a phone: the tray is open for Mars too');
+    ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `c7-scale on a phone: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+    await page.context().close();
   }
 
   // 23g3. the workshop's top row (the owner: "the Námskort button sits on top of today's wish", B-089): the gear, the magnifier,

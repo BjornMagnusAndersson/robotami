@@ -121,7 +121,8 @@ export function hudProblems(page) {
  * What is wrong with the test hall's buttons on a phone, as a list of messages: a button or meter that lies on another, a
  * button off the screen, the arrows under 72 px or any other button under 60 (D-168), and – tray folded (open: false) – the
  * buttons and meters covering more than 30 % of the screen (their boxes added up) or more than 10 % of the robot's
- * place on the screen (taken from its plug rings: the box round them). Rings, the hill's marks, the seesaw's tap areas, his
+ * place on the screen (taken from its plug rings: the box round them). On the small phones (under 300 000 px: the 72 px
+ * arrows alone are a tenth of an iPhone SE) it is 38 % and 22 %. Rings, the hill's marks, the seesaw's tap areas, his
  * programs' panel and Brautasmiðja are not part of it.
  * @param {any} page
  * @param {{ open?: boolean }} [options]
@@ -147,13 +148,14 @@ export function phoneHudProblems(page, { open = false } = {}) {
       }
     }
     if (isOpen) return problems;
-    if (area > 0.3 * W * H) problems.push(`the buttons cover ${Math.round(100 * area / (W * H))} % of the screen`);
+    const small = W * H < 300000;
+    if (area > (small ? 0.38 : 0.3) * W * H) problems.push(`the buttons cover ${Math.round(100 * area / (W * H))} % of the screen`);
     const rings = [...document.querySelectorAll('#drive .plug')].filter(el => el.checkVisibility()).map(el => el.getBoundingClientRect());
     if (rings.length) {
       const robot = { left: Math.min(...rings.map(r => r.left)), top: Math.min(...rings.map(r => r.top)), right: Math.max(...rings.map(r => r.right)), bottom: Math.max(...rings.map(r => r.bottom)) };
       const whole = (robot.right - robot.left) * (robot.bottom - robot.top);
       const covered = boxes.reduce((sum, [, r]) => sum + Math.max(0, Math.min(r.right, robot.right) - Math.max(r.left, robot.left)) * Math.max(0, Math.min(r.bottom, robot.bottom) - Math.max(r.top, robot.top)), 0);
-      if (covered > 0.1 * whole) problems.push(`the buttons cover ${Math.round(100 * covered / whole)} % of the robot`);
+      if (covered > (small ? 0.22 : 0.1) * whole) problems.push(`the buttons cover ${Math.round(100 * covered / whole)} % of the robot`);
     }
     return problems;
   }, open);

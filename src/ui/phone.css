@@ -242,13 +242,6 @@
   /* the wipe between places */
   #veil b { font-size: clamp(32px, 9vw, 56px); }
 
-  /* his programs' panel across the top, under Hannes's message (the bottom is full of buttons) */
-  #programPanel { --lslot: 56px; left: var(--edge); right: var(--edge); top: calc(var(--top) + 80px); bottom: auto; transform: none; max-width: none; justify-content: space-between; gap: 8px; padding: 6px 8px; border-radius: 20px; }
-  #programPanel .pg-card { width: 84px; padding: 4px 4px 6px; border-radius: 12px; }
-  #programPanel[data-state=run] .pg-row { flex: 1; width: auto; padding: 9px 10px 7px; gap: 8px; }
-  #programPanel .pg-row .lb-block { --lslot: 56px; }
-  #programGo { width: 76px; height: 76px; }
-  #programGo .icon { width: 42px; height: 42px; }
   #arrangeOpen .icon { width: 46px; height: 46px; }
   /* Brautasmiðja's own buttons (arrange.css): 72 px */
   :is(#arHome, #arUndo), #arPick button { width: 72px; height: 72px; }
@@ -292,7 +285,7 @@
 
 /* ---- an upright phone ---- */
 @media (orientation: portrait) and (max-width: 600px) {
-  :root { --hall-room: .36; --badge-top: calc(var(--top) + 276px); }      /* (the crate's badge stays under the magnifier and the wish's star) */
+  :root { --badge-top: calc(var(--top) + 276px); }      /* (the crate's badge stays under the magnifier and the wish's star) */
   /* the magnifier under the gear (the top band is full), the wish's star under it; the info card lies there while it is read */
   #zoom { top: calc(var(--top) + 78px); right: var(--edge); }
   #wish { top: calc(var(--top) + 156px); right: var(--edge); }
@@ -326,7 +319,7 @@
 
 /* ---- a sideways phone ---- */
 @media (orientation: landscape) and (max-height: 500px) {
-  :root { --hall-room: .2; --card-room: .5; }
+  :root { --card-room: .5; }
   /* the magnifier beside the gear; Hannes's message and panel end before it */
   #zoom { top: var(--top); right: calc(var(--edge) + 80px); }
   #arCourses { flex-direction: row; top: var(--top); right: calc(var(--edge) + 240px); }   /* Brautasmiðja's courses in a row beside the wish's star */
@@ -604,14 +597,14 @@
 
   /* the power meters and the squares meter, small and side by side (a tool's readout takes the squares meter's place, on a row of its own) */
   #drive #gauges { position: fixed; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; }
-  #odometer { position: static; transform: none; padding: 4px 12px 4px 8px; gap: 6px; }
-  #odometer .icon { width: 28px; height: 28px; }
-  #odometer b { font-size: 28px; }
-  #odometer span { font-size: 16px; }
+  #odometer { position: static; transform: none; padding: 4px 10px 4px 6px; gap: 4px; }
+  #odometer .icon { width: 26px; height: 26px; }
+  #odometer b { min-width: 0; font-size: 26px; }
+  #odometer span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }   /* (the word stays for screen readers) */
   #cells { position: static; display: flex; flex-wrap: wrap; gap: 6px; }
-  #drive .cell { grid-template-columns: auto 64px; grid-template-rows: 16px 8px; gap: 4px 6px; padding: 4px 12px 4px 6px; }
+  #drive .cell { grid-template-columns: auto 56px; grid-template-rows: 14px 8px; gap: 4px 5px; padding: 4px 10px 4px 4px; }
   #drive .c-lv .icon { width: 16px; height: 24px; }
-  #drive .c-orka { height: 16px; }
+  #drive .c-orka { height: 14px; }
   #drive .c-orka::after { top: 2px; height: 8px; }
   #measureReads { position: fixed; transform: none; }
 
@@ -638,6 +631,7 @@
   #drive #measure .m-kit, #drive #measure :is(.m-kit-first, .m-kit-more) { display: contents; }
   #drive #measure [data-tool] .icon { width: 44px; height: 44px; }
   #drive.tools :is(.pad, #servos, #pen, .hold:not([data-hold=horn])) { visibility: hidden; }   /* what the sheet covers rests meanwhile */
+  #drive.tools ~ .egg-spot { visibility: hidden; }   /* (the letter hunt's buttons are drawn over the whole layer: they rest too) */
   #drive.tools::before {
     content: ''; position: fixed; z-index: 3; pointer-events: auto; border-radius: 26px; border: 1.5px solid rgba(63, 216, 255, .55);
     background: rgba(4, 14, 26, .92) repeating-linear-gradient(0deg, rgba(63, 216, 255, .05) 0 1px, transparent 1px 4px);
@@ -655,26 +649,30 @@
 
 /* ---- the test hall, upright ---- */
 @media (orientation: portrait) and (max-width: 600px) {
-  :root { --hall-room: .36; }
+  :root { --hall-room: .32; }
   body:has(#drive :is(#programs, [data-hold=horn]):not([hidden])) { --kit-row: 3; --tray-rows: 3; }   /* (the horn and his programs have a row of their own) */
-  @media (max-height: 740px) { :root { --hall-room: .48; } }   /* a short phone: the buttons at the bottom cover half of it */
+  @media (max-height: 740px) {   /* a short phone: the buttons at the bottom cover half of it, and a full sheet reaches up to the way home */
+    :root { --hall-room: .48; }
+    #drive.tools :is(#back, #reset) { visibility: hidden; }
+  }
   #back { top: calc(var(--top) + 78px); right: var(--edge); }
   #reset { top: calc(var(--top) + 156px); right: var(--edge); }
   #drive #gauges { left: var(--edge); top: calc(var(--top) + 80px); max-width: calc(100% - 2 * var(--edge) - 84px); }
   #measureReads { left: var(--edge); top: calc(var(--top) + 134px); }
   body[data-place=hall] #eggHolder { top: calc(var(--top) + 180px); }
-  /* arm and claw in a row over the arrows, the servo chip at its end */
-  #drive :is([data-hold=armUp], [data-hold=armDown], [data-hold=open], [data-hold=close]), #servos { bottom: calc(var(--low) + var(--cross) + 6px); }
+  /* arm and claw in a row over the arrows */
+  #drive :is([data-hold=armUp], [data-hold=armDown], [data-hold=open], [data-hold=close]) { bottom: calc(var(--low) + var(--cross) + 6px); }
   #drive [data-hold=armUp] { left: var(--edge); }
-  #drive [data-hold=armDown] { left: calc(var(--edge) + 72px); }
-  #drive [data-hold=open] { left: calc(var(--edge) + 150px); }
-  #drive [data-hold=close] { left: calc(var(--edge) + 222px); }
-  #servos { right: var(--edge); }
-  /* what the parts add: right of the arrows, in two columns going up, the nearest the right thumb first */
-  #drive :is([data-hold=boost], [data-hold=throw], [data-hold=tilt], [data-hold=drop], [data-hold=letgo], #pen) { right: calc(var(--edge) + 72px); bottom: calc(var(--low) + 78px); }
-  #drive :is(.hold, #pen):is([data-at="1"], [data-at="3"]) { right: var(--edge); }
-  #drive :is(.hold, #pen):is([data-at="1"], [data-at="2"]) { bottom: calc(var(--low) + 150px); }
-  #drive :is(.hold, #pen):is([data-at="3"], [data-at="4"]) { bottom: calc(var(--low) + 222px); }
+  #drive [data-hold=armDown] { left: calc(var(--edge) + 70px); }
+  #drive [data-hold=open] { left: calc(var(--edge) + 146px); }
+  #drive [data-hold=close] { left: calc(var(--edge) + 216px); }
+  #servos { left: calc(var(--edge) + 2 * (var(--key) + 4px) + 3px); bottom: calc(var(--low) + 2 * (var(--key) + 4px) + 3px); }   /* the servo chip: the cross's top right corner */
+  /* what the parts add: a column over "more", the nearest the right thumb first */
+  #drive :is([data-hold=boost], [data-hold=throw], [data-hold=tilt], [data-hold=drop], [data-hold=letgo], #pen) { right: var(--edge); bottom: calc(var(--low) + 78px); }
+  #drive :is(.hold, #pen)[data-at="1"] { bottom: calc(var(--low) + 150px); }
+  #drive :is(.hold, #pen)[data-at="2"] { bottom: calc(var(--low) + 222px); }
+  #drive :is(.hold, #pen)[data-at="3"] { bottom: calc(var(--low) + 294px); }
+  #drive :is(.hold, #pen)[data-at="4"] { bottom: calc(var(--low) + 366px); }
   #toolbox { right: var(--edge); bottom: var(--low); }
   #drive.dancing #dance { right: var(--edge); bottom: var(--low); left: auto; top: auto; }
   #drive.dancing #nowBlock { right: calc(var(--edge) + 72px); bottom: var(--low); }
