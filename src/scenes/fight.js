@@ -167,7 +167,7 @@ const MOOD_S = { bell: 2.5, shove: 1.5, taunt: 2, cheer: 4, bow: 2.5, entrance: 
 const HEAD = 2.2;                                   // dizzy stars circle this high over a robot's main body
 const SLOW = { speed: 0.3, time: 1.2 };             // a robot going over: the bout plays at this speed for this long (seconds)
 // the icon of each of Hannes the announcer's calls (src/arena/show.js)
-const CALLS = { fightHello: 'ring', annHello: 'ring', annBang: 'bolt', annFlip: 'star', annUp: 'smile', annClose: 'warning', annCrane: 'ring', annClinch: 'wheel', annPart: 'ring' };
+const CALLS = { fightHello: 'boxing', annHello: 'boxing', annBang: 'bolt', annFlip: 'star', annUp: 'smile', annClose: 'warning', annCrane: 'boxing', annClinch: 'wheel', annPart: 'boxing' };
 const UP = new Vector3(0, 1, 0);
 const plug = new Vector3();                         // (where a plug a robot is after is, for its eyes)
 const DOWN = 0.3;
@@ -498,7 +498,7 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
         if (e.key === 'annHello' && rounds.round > 1) continue;                   // (welcome only once a fight)
         const key = e.key === 'annHello' && state.first ? 'fightHello' : e.key;   // (the first fight: what happens here)
         if (e.key === 'annHello') state.first = false;
-        hannes.say('info', key, { icon: CALLS[key] ?? 'ring' });
+        hannes.say('info', key, { icon: CALLS[key] ?? 'boxing' });
       } else if (e.kind === 'break') {
         play('whoosh', 0.35);
         if (e.move === 'feint') ui.bubble(i, 'feint');
@@ -574,7 +574,7 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
       state.counted = bout.count;
       if (bout.count) {
         play('note', 0.8, 330 + 60 * bout.count);
-        hannes.say('info', `annCount${bout.count}`, { icon: 'ring' });
+        hannes.say('info', `annCount${bout.count}`, { icon: 'boxing' });
       }
     }
     const r = bout.result;

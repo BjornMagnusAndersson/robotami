@@ -200,8 +200,8 @@ export const ICONS = {
   toolbox: '<path d="M17 13V9.5A2.5 2.5 0 0 1 19.5 7h9A2.5 2.5 0 0 1 31 9.5V13"/><rect x="4" y="13" width="40" height="29" rx="6"/><path d="M4 26h40"/><rect class="f" x="20" y="22" width="8" height="9" rx="2"/>',
   // skip to the next lesson: a fat arrow into a bar
   next: '<path class="f" d="M6 11l20 13L6 37Z"/><path class="f" d="M24 11l14 13-14 13Z"/><rect class="f" x="38" y="10" width="5" height="28" rx="2"/>',
-  // the ring: a platform seen from the front with its four posts and two ropes; a cup for the winner
-  ring: '<path class="f" d="M3 41l7-7h28l7 7Z"/><path d="M7 37V12M41 37V12M13 32V15M35 32V15"/><path d="M7 19l6-3h22l6 3M7 26l6-3h22l6 3"/><circle class="f" cx="7" cy="10" r="3"/><circle class="f" cx="41" cy="10" r="3"/>',
+  // the boxing ring: a platform seen from the front with its four posts and two ropes; a cup for the winner
+  boxing: '<path class="f" d="M3 41l7-7h28l7 7Z"/><path d="M7 37V12M41 37V12M13 32V15M35 32V15"/><path d="M7 19l6-3h22l6 3M7 26l6-3h22l6 3"/><circle class="f" cx="7" cy="10" r="3"/><circle class="f" cx="41" cy="10" r="3"/>',
   // a championship belt seen from the front (src/arena/belts.js): a strap bending round, a big round plate with a star
   // and a small plate each side; its colours come from the stylesheet (.belt-<opponent>: --strap, --plate, --jewel)
   belt: '<path class="f b-strap" d="M2 18.5q22 7 44 0v12q-22 7-44 0Z"/><circle class="f b-plate" cx="8.5" cy="25" r="4.6"/><circle class="f b-plate" cx="39.5" cy="25" r="4.6"/><circle class="f b-plate" cx="24" cy="25" r="13"/><path class="f b-jewel" d="M24 16.5l2.4 5.7 6.1.4-4.7 3.9 1.5 6L24 29.2l-5.3 3.3 1.5-6-4.7-3.9 6.1-.4Z"/>',

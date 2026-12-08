@@ -307,8 +307,10 @@ test('in bouts: the flip help finishes some flips of a lighter robot, never of a
 test('getting up: a robot with arms pushes itself up off its back (helped when nearly up); one with nothing to push with is never helped', async () => {
   // (measured over 48 tries on its back: 21 got up before the count, 44 % ± 7 – "mostly" was luck over four tries; 48 tries and a
   // bar of 14 (29 %, two standard errors under) say it gets up often, however the bouts shuffle)
-  const arms = await getsUp('tentacleClaw', 48, ['back']), none = await getsUp('kubbur', 2);
-  console.log(`  tentacle claw on its back: up ${arms.up} of ${arms.down} (${arms.helped} helped); Kubbur: up ${none.up} of ${none.down} (${none.helped} helped) ${JSON.stringify(none.ways)}`);
+  // Kubbur rolls back onto its wheels on its own in about four tries of five (0.6 s: it tips over its roof parts), so a try that
+  // stays down comes now and then (12 of 96, about 1 in 8) – 48 tries see one every time (a miss: 1 in 500)
+  const arms = await getsUp('tentacleClaw', 48, ['back']), none = await getsUp('kubbur', 48, ['back']);
+  console.log(`  tentacle claw on its back: up ${arms.up} of ${arms.down} (${arms.helped} helped); Kubbur: up ${none.up} of ${none.down} (${none.helped} helped), stayed down ${none.ways.back.filter(m => m === 'KO').length} of ${none.ways.back.length}`);
   assert.ok(arms.up >= 14, `the tentacle claw often gets up off its back before the count (${arms.up} of ${arms.down})`);
   assert.ok(arms.helped >= 1, 'with a little help now and then');
   assert.equal(none.helped, 0, 'Kubbur has nothing to push with: never helped');
