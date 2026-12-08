@@ -12,6 +12,14 @@
    never damage his robots. It keeps the newest MAX entries; the same
    problem repeating only raises its counter (×n).
 
+   The trail: the game also remembers (in memory only, never saved) the
+   last TRAIL steps he took – a screen opened, a button or part tapped,
+   a lesson step – and a new log entry copies them in, so a problem
+   comes with how he got there. A step is only an id from the game's own
+   code (never anything he typed), with the seconds since the page
+   began. The screens and lessons call RA.step(); the taps are caught
+   here, at the one place every tap passes.
+
    Add a new code: add a line to CODES below (and to ERRORS.md in the
    notes), then call RA.report('RA-X00', 'what it was about', error).
    ===================================================================== */
@@ -20,6 +28,9 @@
   const HOME = 'HOME';          // filled in by tools/build.mjs: 'robotami' (the live game), 'robotami-preview' or 'robotami-preview-<idea>'
   const LOG_KEY = HOME + '.errors';
   const MAX = 40;
+  const TRAIL = 30;             // steps remembered, and copied into an entry
+  const STEP_CHARS = 24;        // the longest a step's text is (ids are short; this keeps the log small whatever is passed in)
+  const REPEAT_MAX = 99;        // a step tapped again and again is shown ×n, never more than this
 
   /** Every code: a short Icelandic label for the grown-up menu, and an English note on where to look. */
   const CODES = {
@@ -66,6 +77,28 @@
   // downloads that fail while the page is going away were only cut off (by the game's own restart, or the iPad): no problem
   const CUT_OFF = ['RA-A04', 'RA-A06', 'RA-F01'];
 
+  // The trail is a ring of TRAIL strings ("41 tray", "58 canvas ×3"): a new step overwrites the oldest, nothing grows.
+  const ring = new Array(TRAIL).fill('');
+  let next = 0;                 // the slot the next step goes into
+  let last = { text: '', at: 0, n: 0 };     // the newest step: a tap on the same thing again only raises its ×n
+  /** Whole seconds since the page began. */
+  const seconds = () => Math.round((root.performance ? root.performance.now() : 0) / 1000);
+
+  /** Note one step he took (an id such as "build" or "lesson s2-servo 3"): anything but letters, digits and : . - _ space is dropped. */
+  function step(text) {
+    text = String(text).replace(/[^A-Za-z0-9:._ -]/g, '').slice(0, STEP_CHARS);
+    if (!text) return;
+    if (text === last.text && last.n < REPEAT_MAX) { ring[(next + TRAIL - 1) % TRAIL] = last.at + ' ' + text + ' ×' + (++last.n); return; }
+    last = { text, at: seconds(), n: 1 };
+    ring[next] = last.at + ' ' + text;
+    next = (next + 1) % TRAIL;
+  }
+
+  /** The steps so far, oldest first (a copy; at most TRAIL). */
+  function trail() {
+    return ring.slice(next).concat(ring.slice(0, next)).filter(Boolean);
+  }
+
   /** Read the log (newest first). Never throws: a broken log is just empty. */
   function list() {
     try { const l = JSON.parse(localStorage.getItem(LOG_KEY) || '[]'); return Array.isArray(l) ? l : []; }
@@ -96,7 +129,7 @@
     const log = list();
     const same = log.find(e => e.code === code && e.detail === detail && e.msg === msg);
     if (same) { same.n++; same.last = now; log.splice(log.indexOf(same), 1); log.unshift(same); }
-    else log.unshift({ code, detail, msg, where: whereOf(err), n: 1, first: now, last: now, build: RA.build });
+    else log.unshift({ code, detail, msg, where: whereOf(err), n: 1, first: now, last: now, build: RA.build, t: seconds(), trail: trail() });
     save(log);
     console.warn(code, (CODES[code] || [''])[1], detail, err || '');
   }
@@ -106,12 +139,17 @@
     try { return fn(); } catch (e) { report(code, detail, e); return fallback; }
   }
 
+  /** An entry's trail as the end of its log line ("  – after: build → tray → claw"), or '' for an entry from before the trail. */
+  function afterText(e) {
+    return Array.isArray(e.trail) && e.trail.length ? '  – after: ' + e.trail.map(s => String(s).replace(/^\d+ /, '')).join(' → ') : '';
+  }
+
   /** The log as plain text, one line per entry (for copying and sending). */
   function asText() {
     const log = list();
     if (!log.length) return 'RobotAmI: no errors logged (version ' + RA.version + ', build ' + RA.build + ').';
     return log.map(e => `${e.code}${e.n > 1 ? ' ×' + e.n : ''}  ${e.last.slice(0, 16).replace('T', ' ')}  [${e.build}]  ${e.detail}` +
-      `${e.msg ? '  – ' + e.msg : ''}${e.where ? '  @ ' + e.where : ''}`).join('\n');
+      `${e.msg ? '  – ' + e.msg : ''}${e.where ? '  @ ' + e.where : ''}${afterText(e)}`).join('\n');
   }
 
   // Errors nobody caught: while the game is starting they are RA-A05, later RA-A01.
@@ -121,6 +159,19 @@
     else report('RA-A01', `${(e.filename || '').split('/').pop()}:${e.lineno}:${e.colno}`, e.error || e.message);
   });
   root.addEventListener('unhandledrejection', e => report('RA-A02', '', e.reason));
+  // Every tap passes here (before the game's own handlers): a button or a part he pressed is a step, a press in the scene is "canvas".
+  // What he types is never a step: a press in a text box is skipped, and no step reads text, only ids and class names. The grown-up's gate and menu are left out (they are not his steps).
+  const TAPPABLE = 'button, [role=button], a, [data-allow], [data-act], [data-do], [data-part], [data-lesson], [data-tab]';
+  const KEYS = ['allow', 'act', 'do', 'part', 'lesson', 'tab'];     // the data-… ids, in the order they are tried
+  root.addEventListener('pointerdown', e => {
+    const el = e.target;
+    if (!el || !el.closest || el.closest('input, textarea, select, [contenteditable], #gate, #menu')) return;
+    if (el.tagName === 'CANVAS') return step('canvas');
+    const hit = el.closest(TAPPABLE);
+    if (!hit) return;
+    const data = KEYS.find(k => hit.dataset && hit.dataset[k]);
+    step(hit.id || (data ? hit.dataset[data] : '') || String((hit.classList && hit.classList[0]) || hit.tagName).toLowerCase());
+  }, true);
   // A game file that could not be downloaded (load errors don't bubble, so listen while they travel down: capture).
   root.addEventListener('error', e => { if (e.target && /^(SCRIPT|LINK)$/.test(e.target.tagName)) report('RA-A06', e.target.src || e.target.href); }, true);
 
@@ -128,7 +179,7 @@
     build: 'BUILD_ID',         // filled in by tools/build.mjs: a fingerprint of the built page
     version: 'VERSION',        // filled in by tools/build.mjs from package.json
     home: HOME,                // this copy's name: every storage key and cache of the game starts with it
-    codes: CODES, report, guard, list, asText,
+    codes: CODES, report, guard, list, asText, step, trail,
     /** Remove every entry (the "Hreinsa" button in the grown-up menu). */
     clear() { save([]); },
     /** The game calls this once it is up and running; later uncaught errors become RA-A01. */
