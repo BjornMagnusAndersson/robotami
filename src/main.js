@@ -513,6 +513,15 @@ async function boot() {
   }
 
   /**
+   * The place under the wipe is ready: taps work again from now – a button he can see is a button he can press, also
+   * while the panel is still sliding away (a new change of place then cuts the old wipe short). Resolves when it is gone.
+   */
+  function uncover() {
+    moving = false;
+    return veil(false);
+  }
+
+  /**
    * He started the garden with a robot that has no mower: behind the wipe, the hall gets a test drive of his robot with
    * a mower lent to it (src/workshop/edit.js lend – never saved), standing in front of the garden. A robot with no
    * free spot facing forward: Hannes says to put a mower on its front.
@@ -528,8 +537,7 @@ async function boot() {
     hall.drive.enter();
     hall.drive.toGarden(true);
     await frames(2);
-    await veil(false);
-    moving = false;
+    await uncover();
   }
 
   /**
@@ -570,14 +578,13 @@ async function boot() {
     } else hannes.say('warning', 'hallClosed');
     pictures.hold(here !== places.shop);
     quality.arrived();                       // (the new place's first, hitchy seconds don't count as slow)
-    await veil(false);
-    moving = false;
-    if (here === places.shop) wish.arrived();             // (the wish of the day, if he hasn't heard it yet today)
+    await uncover();
+    if (!moving && here === places.shop) wish.arrived();             // (the wish of the day, if he hasn't heard it yet today)
   }
 
   /**
    * The wipe over the screen, with `name` on it, while fn() changes what is under it (a lesson sets its stage in the
-   * workshop). Taps meanwhile are ignored, as while going to another place.
+   * workshop). Taps meanwhile are ignored, as while going to another place; once the screen is uncovered they work.
    * @param {string} name
    * @param {() => void} fn
    */
@@ -588,8 +595,7 @@ async function boot() {
     await veil(true, name);
     fn();
     await frames(2);
-    await veil(false);
-    moving = false;
+    await uncover();
   }
 
   const timer = new Timer(), idle = createIdle(camera);
@@ -767,9 +773,10 @@ function veil(cover, name = '') {
   const el = $('veil'), move = calm() ? FADE : WIPE;
   if (cover) el.querySelector('b').textContent = name;
   el.hidden = false;
+  el.toggleAttribute('data-leaving', !cover);          // (a wipe on its way out never takes a touch: the buttons under it are already his)
   for (const a of el.getAnimations()) a.cancel();
   return el.animate(cover ? move.in : move.out, { duration: cover ? 320 : 420, easing: cover ? 'ease-in' : 'ease-out', fill: 'forwards' })
-    .finished.then(() => { el.hidden = !cover; });
+    .finished.then(() => { el.hidden = !cover; }, () => {});   // (a wipe cut short by the next one: that one shows it)
 }
 /** How far the next place's graphics have come (0–1): the bar under its name on the wipe. @param {number} k */
 const veilAt = k => $('veil').style.setProperty('--k', k.toFixed(3));
