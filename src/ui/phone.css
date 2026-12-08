@@ -479,6 +479,13 @@
      gear and the magnifier: holding the tilt button opened the grown-up gate); beside another one the throw button moves over */
   #drive :is([data-hold=tilt], [data-hold=drop], [data-hold=throw], [data-hold=letgo]) { right: calc(100% + 8px); bottom: 0; }
   #drive :is([data-hold=tilt], [data-hold=drop], [data-hold=letgo]):not([hidden]) ~ [data-hold=throw] { right: calc(100% + 112px); }
+  /* a Kastari beside the tilt table, the drop tower or a held hill mark (B-085): the two big buttons would cover the folded
+     planets, so both shrink to 72 px (the least a button may be) and the planets and the squares meter step 30 px left */
+  #drive:has(:is([data-hold=tilt], [data-hold=drop], [data-hold=letgo]):not([hidden]) ~ [data-hold=throw]:not([hidden])) :is([data-hold=tilt], [data-hold=drop], [data-hold=letgo], [data-hold=throw]) { width: 72px; height: 72px; }
+  #drive:has(:is([data-hold=tilt], [data-hold=drop], [data-hold=letgo]):not([hidden]) ~ [data-hold=throw]:not([hidden])) :is([data-hold=tilt], [data-hold=drop], [data-hold=letgo], [data-hold=throw]) .icon { width: 46px; height: 46px; }
+  #drive:has(:is([data-hold=tilt], [data-hold=drop], [data-hold=letgo]):not([hidden]) ~ [data-hold=throw]:not([hidden])) [data-hold=throw] { right: calc(100% + 88px); }
+  #drive:has(:is([data-hold=tilt], [data-hold=drop], [data-hold=letgo]):not([hidden]) ~ [data-hold=throw]:not([hidden])) #gravity { left: calc(50% + 11px); }
+  #drive:has(:is([data-hold=tilt], [data-hold=drop], [data-hold=letgo]):not([hidden]) ~ [data-hold=throw]:not([hidden])) #odometer { right: calc(50% - 3px); }
 }
 
 /* The course on a phone (ui/course.css): the map button and the lesson bar are 72 px round icons – upright in a

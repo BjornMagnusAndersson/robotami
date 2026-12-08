@@ -194,11 +194,16 @@ export async function zoom(page, n) {
   for (let i = 0; i < Math.abs(n); i++) await page.mouse.wheel(0, n > 0 ? -200 : 200);
 }
 
+/** Wait until the build screen (just opened) has its robot turned to face the camera and every tile its picture. */
+export async function buildReady(page) {
+  await page.waitForFunction(() => [...document.querySelectorAll('#build .b-tile img')].every(img => !img.hidden && img.complete), null, { timeout: 30000 }).catch(() => {});
+  await page.waitForTimeout(1500);
+}
+
 /** Open the build screen ("Smíða") and wait until the robot has turned to face the camera and every tile has its picture. */
 export async function openBuild(page) {
   await page.click('#buildOpen');
-  await page.waitForFunction(() => [...document.querySelectorAll('#build .b-tile img')].every(img => !img.hidden && img.complete), null, { timeout: 30000 }).catch(() => {});
-  await page.waitForTimeout(1500);
+  await buildReady(page);
 }
 
 /** Show the tray tab of part `id` on the build screen. */

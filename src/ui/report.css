@@ -49,7 +49,6 @@ ol.rp-hard em { font-style: normal; color: var(--soft); }
 .rp-ringbox svg { width: 170px; height: 170px; }
 .rp-big { fill: var(--text); font: 800 34px var(--title); }
 .rp-soft { fill: var(--soft); }
-text.rp-soft { font-size: 13px; }
 .rp-legend { list-style: none; margin: 0; padding: 0; font-size: 17px; }
 .rp-legend li { display: flex; align-items: center; gap: 10px; padding: 3px 0; }
 .rp-legend i { width: 14px; height: 14px; border-radius: 4px; flex: none; }
