@@ -170,6 +170,7 @@ export function createPictures({ after }) {
   function drawPart(def) {
     const part = def.build(lookOf(def.paint));
     if (isLooseWheel(def)) part.rotation.set(0, -0.45, -Math.PI / 2);   // stood up as on a robot's left side, its face turned to us: the glow ring (power) or a free wheel's grey hub shows
+    if (def.face) part.rotation.set(Math.PI / 2, -0.35, 0, 'YXZ');       // a mask stood up as on a robot's front, its face turned a little to us
     return draw(part, PART_SIZE);
   }
 

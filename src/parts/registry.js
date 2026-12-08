@@ -56,6 +56,8 @@
      sways               true for a springy part (an antenna): in the test hall it wobbles as the robot moves – only the
                          picture (src/gfx/gadgets.js)
      honks               true for a horn: the test hall's horn button honks it (src/gfx/gadgets.js)
+     face                true for a part made for a front socket (a mask): its face looks along +Y with its top
+                         towards −Z – the tray's picture stands it up, its face to us (src/workshop/pictures.js)
      build(look)         makes the three.js meshes. A child named like a link holds that
                          link's meshes, placed at the link's pos (the game moves it with physics).
    Positions are in the part's own units: origin = where it attaches, +Y = away from its parent.

@@ -506,12 +506,12 @@ function bandShapes(paint) {
   const g = new Group();
   g.add(at(cutout(BAND, EYE_HOLES, 0.2, paint.main, 0.07), 0, 0.06, 0));
   for (const [x, up] of EYE_HOLES) g.add(at(ring(0.3, 0.045, paint.metal, 14), x, 0.26, -up));
-  g.add(at(ball(0.2, paint.metal, 14), KNOT[0], KNOT[1], -KNOT[2]));
+  g.add(at(ball(0.19, paint.metal, 14), KNOT[0], KNOT[1], -KNOT[2]));
   return g;
 }
 
 PARTS.add({
-  id: 'mask-band', family: 'look', mass: 0.1, power: 'none',
+  id: 'mask-band', family: 'look', mass: 0.1, power: 'none', face: true,
   paint: { main: 'onyx', metal: 'steel', stripe: null },
   size: [3.55, 0.45, 2.6],
   sockets: [],
@@ -557,7 +557,7 @@ function hoodTrim(paint) {
 }
 
 PARTS.add({
-  id: 'mask-hood', family: 'look', mass: 0.1, power: 'none',
+  id: 'mask-hood', family: 'look', mass: 0.1, power: 'none', face: true,
   paint: { main: 'sapphire', metal: 'steel', stripe: { pattern: 'racing', color: 'citrine' } },
   stripeZones: ['face'],
   size: [2.65, 0.55, 3.3],
@@ -589,7 +589,7 @@ function visorShapes(paint) {
 }
 
 PARTS.add({
-  id: 'mask-visor', family: 'look', mass: 0.1, power: 'none',
+  id: 'mask-visor', family: 'look', mass: 0.1, power: 'none', face: true,
   paint: { main: 'topaz', metal: 'gunmetal', stripe: null },
   stripeZones: ['face'],
   size: [3.15, 0.8, 2.95],

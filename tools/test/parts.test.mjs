@@ -36,7 +36,7 @@ test('every part follows the part standard and has an Icelandic name', () => {
   assert.deepEqual(parts.map(p => p.id), ['chassis-car3', 'chassis-car4', 'chassis-draw', 'chassis-plate', 'chassis-box', 'brain', 'brain-super', 'power-aa', 'power-pack', 'power-lightning', 'power-burst', 'power-solar',
     'servo-disk', 'servo-strong', 'mover-wheel', 'mover-wheel-big', 'mover-wheel-monster', 'mover-wheel-free', 'mover-caster', 'mover-feet', 'booster', 'arm-short', 'claw', 'arm-long',
     'arm-tentacle', 'turntable', 'gripper', 'scoop', 'flipper', 'spinner', 'mower', 'lifter-fork', 'ballast', 'armour-wedge', 'thrower', 'pen-arm', 'light-bar', 'bubbles', 'light', 'horn', 'antenna', 'flag', 'eye-screen',
-    'shoulder-spikes', 'plate-riveted']);
+    'shoulder-spikes', 'plate-riveted', 'cape', 'cape-short', 'mask-band', 'mask-hood', 'mask-visor']);
   for (const def of parts) {
     assert.deepEqual(partProblems(def), [], def.id);
     assert.ok(T.parts[def.id], `${def.id} has a name in is.js`);
