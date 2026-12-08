@@ -9,6 +9,8 @@
      annBang   a big crash
      annFlip   a robot goes over onto its side or back
      annUp     … and gets up again by itself
+     annTeeter a robot hangs over the edge, its wheels half over: will it
+               fall? (the picture slows down for it)
      annClose  a robot hung over the edge – and came back
      annCrane  the referee's crane comes for a robot that can't get up
      annLoose  a piece is knocked off a robot
@@ -57,7 +59,7 @@ export function createAnnouncer(note) {
       }
       if (hard) say(tick, 0, 'annBang');
       sights.forEach((s, i) => {
-        if (s.edge < ANNOUNCE.over) hanging[i] = true;
+        if (s.edge < ANNOUNCE.over && !hanging[i]) { hanging[i] = true; say(tick, i, 'annTeeter'); }
         else if (hanging[i] && s.edge > ANNOUNCE.back) { hanging[i] = false; say(tick, i, 'annClose'); }
       });
     },
@@ -81,4 +83,8 @@ export const SHOWN = {
   feint: { bubble: 'feint', mood: 'happy' },
   hunt: { glance: true },
   pop: { bubble: 'pop', mood: 'happy' },
+  crowd: { bubble: 'crowd', act: 'taunt', mood: 'happy' },
+  stare: { mood: 'determined' },
+  angry: { bubble: 'angry', mood: 'determined' },
+  fired: { bubble: 'fired', act: 'taunt', mood: 'determined' },
 };

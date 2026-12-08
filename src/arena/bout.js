@@ -12,7 +12,8 @@
    The steps, counted from 0 (60 a second, src/sim/world.js STEP):
      'count'  3 s: the robots stand in their corners (3, 2, 1 …) –
               the one that lost the round before bows first, then
-              both swagger (the face-off: src/arena/brain.js) and
+              both swagger (the face-off: src/arena/brain.js; the loser of the
+              round before fired up – a 'fired' show note) and
               square up; at the bell both are set on their marks
      'fight'  at most 30 s: the brains drive
      'over'   someone won; the loser stops, the winner dances its
@@ -91,7 +92,7 @@ import { createRng } from '../core/rng.js';
 import { NOTES } from '../core/sound.js';
 import { createRunner } from '../logic/run.js';
 import { PERSONALITIES, characterOf } from '../parts/personality.js';
-import { createBrain, leaned, STYLES, SHOW } from './brain.js';
+import { createBrain, leaned, STYLES, SHOW, FACE } from './brain.js';
 import { CLINCH, createTrail } from './clinch.js';
 import { capabilities } from './read.js';
 import { createEffects, FX } from './effects.js';
@@ -444,6 +445,7 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
   function waiting(i, before) {
     const t = before + BOUT.count;
     if (i === bows && t < SHOW.bow) return brains[i].bow(t + 1, sights[i]);
+    if (i === bows && before === -FACE.from) note(i, { kind: 'show', what: 'fired' });   // (it lost the round before: fired up for this one)
     return brains[i].faceOff(before, sights[i]);
   }
 

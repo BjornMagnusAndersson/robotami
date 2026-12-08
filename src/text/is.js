@@ -197,6 +197,7 @@ export const T = {
     annRed: 'Og í rauða horninu…',                     // CHECK  … then the other robot into its own: "and in the red corner…"
     annClinch: 'Fastir!',                             // CHECK  two robots locked together, pushing, going nowhere: "stuck!"
     annPart: 'Skilja!',                               // CHECK  the referee parts two robots that cannot get free: "separate!"
+    annTeeter: 'Dettur hann út?',                     // CHECK  a robot hangs over the edge: "will it fall out?"
     annLoose: 'Boing! Hluti datt af!',                // CHECK  a piece was knocked off a robot: "boing! a part fell off!"
     annUnplug: 'Vírinn kipptist úr!',                 // CHECK  a robot's wire was knocked or pulled out: "the wire popped out!"
     annFlat: 'Pfff! Loftlaust dekk!',                 // CHECK  a tyre went flat: "pfff! a flat tyre!"
@@ -362,7 +363,7 @@ export const T = {
       'Járnjaxlinn', 'Eldingin', 'Vélaljónið', 'Kraftakötturinn', 'Neistinn mikli', 'Bangsinn sterki'],
     foeTitles: { kubbur: 'Kassinn ógurlegi', krabbi: 'Klípumeistarinn', flippi: 'Veltikóngurinn' }, // CHECK  "the terrible box", "the pinch master", "the flip king"
     // CHECK  little bubbles over a robot in the ring: a taunt, a near ring-out, its victory cheer, its bow after losing
-    bubbles: { taunt: 'Haha!', close: 'Úff!', cheer: 'Jei!', bow: 'Takk!', feint: 'Hehe!', comeon: 'Komdu!', pop: 'Náði!', ouch: 'Æ!' },   // (feint: it backs off, then charges and swerves; comeon: "come on!" – its rock before a charge; pop: "got it!" – it pulled out a plug)
+    bubbles: { taunt: 'Haha!', close: 'Úff!', cheer: 'Jei!', bow: 'Takk!', feint: 'Hehe!', comeon: 'Komdu!', pop: 'Náði!', ouch: 'Æ!', crowd: 'Sjáið mig!', angry: 'Grrr!', fired: 'Nú skal ég!' },   // (feint: it backs off, then charges and swerves; comeon: "come on!" – its rock before a charge; pop: "got it!" – it pulled out a plug)
     pick: 'Veldu andstæðing',                       // CHECK  the row of opponents after a bout (for screen readers): "pick an opponent"
     judges: 'Dómarar',                              // CHECK  the three robot judges raising their paddles (for screen readers): "judges"
     replay: 'Sjáðu aftur!',                         // CHECK  the best moment again in slow motion: on its frame, "see it again!"

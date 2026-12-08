@@ -175,11 +175,11 @@ const ENTRANCE = { drops: [0.6, 3.3], fog: 0.5, fall: 0.45, high: 10, squash: 0.
 const TUNES = ['entrance', 'rival'];                // each corner's jingle (src/core/songs.js): his robot's, the other's
 // how long a face shows a moment (seconds): determined at the bell, happy after a shove or a taunt, happy through the
 // victory dance, proud or shy through the bow, pleased with its entrance; a face-off, a "come on", a feint and a popped plug (SHOWN)
-const MOOD_S = { bell: 2.5, shove: 1.5, taunt: 2, cheer: 4, bow: 2.5, entrance: 2, faceoff: 2, comeon: 1.5, feint: 1.5, pop: 2 };
+const MOOD_S = { bell: 2.5, shove: 1.5, taunt: 2, cheer: 4, bow: 2.5, entrance: 2, faceoff: 2, comeon: 1.5, feint: 1.5, pop: 2, crowd: 2, stare: 1.5, angry: 2, fired: 2.5 };
 const HEAD = 2.2;                                   // dizzy stars circle this high over a robot's main body
 const SLOW = { speed: 0.3, time: 1.2 };             // a robot going over: the bout plays at this speed for this long (seconds)
 // the icon of each of Hannes the announcer's calls (src/arena/show.js)
-const CALLS = { fightHello: 'boxing', annHello: 'boxing', annBang: 'bolt', annFlip: 'star', annUp: 'smile', annClose: 'warning', annCrane: 'boxing', annClinch: 'wheel', annPart: 'boxing', annLoose: 'gear', annUnplug: 'unplug', annFlat: 'wheel' };
+const CALLS = { annTeeter: 'warning', fightHello: 'boxing', annHello: 'boxing', annBang: 'bolt', annFlip: 'star', annUp: 'smile', annClose: 'warning', annCrane: 'boxing', annClinch: 'wheel', annPart: 'boxing', annLoose: 'gear', annUnplug: 'unplug', annFlat: 'wheel' };
 // the judges' line for what the winner did best (src/arena/bout.js judge(): why) and its icon
 const JUDGES = { push: ['judgesPush', 'right'], ctrl: ['judgesCtrl', 'lean'], knock: ['judgesKnock', 'unplug'], middle: ['judgesMiddle', 'boxing'] };
 const JUDGES_HOLD = 180;                            // steps the judges' paddles and line hold the show before what comes after a round
@@ -493,6 +493,12 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
       if (part) f.gadgets.glance(pieceOf(foe.built, part).getWorldPosition(plug));
     }
     if (e.move === 'honk') honk(i);
+    if (e.what === 'crowd') ring.fx.cheer(1, true);                            // (it plays to the fans: they jump and raise their signs)
+    if (e.what === 'angry' || e.what === 'fired') {                             // (steam out of its ears – and the crowd feels it)
+      const p = f.built.bodies[0].node.position;
+      ring.fx.steam({ x: p.x, y: p.y + 2, z: p.z });
+      play(e.what === 'fired' ? 'swell' : 'sizzle', 0.7);
+    }
   }
 
   /** Robot i honks: its horns jump, and the sound. */
@@ -580,11 +586,16 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
         ring.fx.pop({ x: s.x * k, y: TOP + ROPES[1], z: s.z * k });
       }
       state.edges[i] = s.edge;
-      if (!bout.result && !state.hanging[i] && s.edge < ANNOUNCE.over && s.edge > -1) {
+      if (!bout.result && !state.hanging[i] && s.edge < ANNOUNCE.over && s.edge > -1) {   // (the teeter: a beat of slow motion – will it fall?)
         state.hanging[i] = true;
         ui.bubble(i, 'close');
         play('droop', 0.7);
-      } else if (state.hanging[i] && s.edge > ANNOUNCE.back) state.hanging[i] = false;
+        show.slow = Math.max(show.slow, SLOW.time);
+      } else if (state.hanging[i] && s.edge > ANNOUNCE.back) {                  // (it clawed its way back: the fans roar)
+        state.hanging[i] = false;
+        roar();
+        pair()[i].character.mood('happy', MOOD_S.shove);
+      }
     });
     if (bout.count !== state.counted) {                 // the referee's count: a note and Hannes says the number
       state.counted = bout.count;

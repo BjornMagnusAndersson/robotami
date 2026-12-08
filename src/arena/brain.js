@@ -61,6 +61,18 @@
                from the edges, the other robot not coming)
      come on   backed off to charge again (above): it rocks forwards
                and back facing the other robot, then the run-up
+     crowd     (lucha libre: playing to the crowd) it just tipped the
+               other robot over or knocked something off it: it stops,
+               turns its back on it to face the fans and does its
+               flourish – a moment the other one may use to get up and
+               come back (it ends when it is touched)
+     stare     the referee has just parted the two: it backs round the
+               other robot, sideways, facing it (the stare-down), then
+               "come on!" and the charge
+     angry     something was knocked off it (a piece, a plug, the air
+               of a tyre): it stops a moment (it looks at what it lost:
+               the picture), steams, backs up and charges – now it's
+               personal
      feint     a push from afar now and then is a feint: straight at it,
                then a swerve, and in from the side (src/arena/tactics.js)
      hunt      it goes for the other robot's plugs (src/arena/
@@ -71,7 +83,8 @@
                at once (the fight's winner dances its victory dance
                instead: src/arena/bout.js)
    Each goes into the log ('show', what: faceoff, taunt, comeon,
-   feint, hunt, pop, bow – the cheer is the bout's) for the picture.
+   feint, hunt, pop, bow, crowd, stare, angry – the cheer and a
+   fired-up face-off are the bout's) for the picture.
    A robot's personality (src/parts/personality.js) leans its style a
    little (leaned): flavour, never a stat (FIGHTS.md §3.6).
    Everything it does goes into the bout's log (note): the tactic it
@@ -179,6 +192,11 @@ const SHOVE = { back: 2, apart: 20 };
 // units and not coming on faster than `coming` units/s, and until it comes within `near` or faster than `cut`
 const BACK = { room: 3.5 };
 export const ROCK = { ticks: 36, near: 6.8, coming: 1, cut: 2 };
+// the lucha moments: playing to the crowd lasts `ticks` steps, the first `turn` of them turning to the fans, its chance
+// `chance` + half the style's showy (only further than SHOW.edge from an edge); the stare-down after the referee parts
+// them lasts `ticks`, circling at `throttle`, then "come on!" and the charge; angry: it stands `look` steps (looking at
+// what it lost), backs up `back` steps and charges
+export const LUCHA = { crowd: { ticks: 40, turn: 14, chance: 0.45 }, stare: { ticks: 60, throttle: 0.55 }, angry: { look: 24, back: 24 } };
 
 /**
  * What a robot looks like to its own brain at one step (src/arena/bout.js writes it): where it stands (x, z), the way it
@@ -195,7 +213,7 @@ export const ROCK = { ticks: 36, near: 6.8, coming: 1, cut: 2 };
  *   tools: { kind: string, n: number, x: number, y: number, z: number, gap: number, live: boolean }[],
  *   ports: { wire: number, n: number, x: number, y: number, z: number, live: boolean }[],
  *   tank: number, hitAt: number, parted: number,
- *   fx: { dizzy: number, hot: number, lifted: boolean, flipped: boolean, grabbed: boolean, holding: boolean, lost: number[], unplugged: number[] } }} Sight
+ *   fx: { dizzy: number, hot: number, lifted: boolean, flipped: boolean, grabbed: boolean, holding: boolean, lost: number[], unplugged: number[], flat: string[] } }} Sight
  */
 
 /**
@@ -255,6 +273,7 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
   let stance = 0, rest = -1;                         // the way it faced as its face-off began, where its lifting arm was (it goes back to both)
   let won = -1, why = '';                            // it won an exchange: it may show off until step `won` (why: how it won it)
   let losses = 0, parted = -Infinity;                // the other robot's pieces lost and plugs pulled, the referee's last parting, as seen
+  let knocked = -1, crowd = false, stareUntil = -1, hurt = 0, angryAt = -Infinity;   // it just knocked something off; playing to the crowd now; the stare-down until; its own losses seen; when it got angry
   /** @type {{ fx: number, fz: number, mx: number, mz: number, ux: number, uz: number, won: boolean, lost: boolean } | null} */
   let contact = null;                                // the touch now: where both were as it began, the line between them, who has shoved whom back
   let apart = 0;                                     // steps since they last touched
@@ -350,10 +369,15 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
    * @param {Sight} foe
    */
   function exchanges(tick, me, foe) {
-    const lost = foe.fx.lost.length + foe.fx.unplugged.length;
-    if (lost > losses) win(tick, 'knock');
+    const lost = foe.fx.lost.length + foe.fx.unplugged.length + foe.fx.flat.length;
+    if (lost > losses) { win(tick, 'knock'); knocked = tick; }
     losses = lost;
-    if (me.parted > parted) { parted = me.parted; win(tick, 'parted'); }
+    if (me.parted > parted) {                                       // (the referee parted them: the stare-down)
+      parted = me.parted;
+      stareUntil = tick + LUCHA.stare.ticks;
+      m.side = rng.chance(0.5) ? 1 : -1;
+      note({ kind: 'show', what: 'stare' });
+    }
     if (!me.touch) {
       if (++apart > SHOVE.apart && contact) {                       // (the exchange is over: the one that shoved the other back won it)
         if (contact.won) win(tick, 'shove');
@@ -375,8 +399,14 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
 
   /** It shows off now, at step tick: a taunt for SHOW.taunt steps (the log hears why: 'down', 'shove', 'knock', 'parted'). */
   function showOff(tick, cause) {
-    showFrom = tick; showUntil = tick + SHOW.taunt; lastShow = tick; won = -1;
+    showFrom = tick; showUntil = tick + SHOW.taunt; lastShow = tick; won = -1; crowd = false;
     note({ kind: 'show', what: 'taunt', move: flourish, why: cause });
+  }
+
+  /** It plays to the crowd now, at step tick (why: 'down' – it tipped the other over, 'knock' – it knocked something off it). */
+  function toCrowd(tick, cause) {
+    showFrom = tick; showUntil = tick + LUCHA.crowd.ticks; lastShow = tick; won = -1; crowd = true;
+    note({ kind: 'show', what: 'crowd', move: flourish, why: cause });
   }
 
   /**
@@ -483,8 +513,21 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
         getUp(tick);
         return reflexed('right');
       }
-      // the other robot went down: a showy brain taunts it a moment (once a time it goes down), away from the edges
-      if (old.down && !sawDown && tick >= showUntil && me.edge > SHOW.edge && flourish && rng.chance(style.showy)) showOff(tick, 'down');
+      // something was knocked off it: it looks at what it lost a moment, then backs up and charges (now it's personal)
+      const own = me.fx.lost.length + me.fx.unplugged.length + me.fx.flat.length;
+      if (own > hurt && byId.has('push') && !me.fx.grabbed) {
+        angryAt = tick; then = 'push'; rocks = false; showUntil = -1;
+        backUntil = tick + LUCHA.angry.look + LUCHA.angry.back;
+        note({ kind: 'show', what: 'angry' });
+      }
+      hurt = own;
+      if (tick < angryAt + LUCHA.angry.look) {                         // (it stands and looks first)
+        toward(m, old.x, old.z, 0);
+        return reflexed('show');
+      }
+      // the other robot went down, or it just knocked something off it: it plays to the crowd (lucha libre), away from the edges
+      const big = (old.down && !sawDown) || knocked === tick;
+      if (big && tick >= showUntil && me.edge > SHOW.edge && flourish && rng.chance(LUCHA.crowd.chance + style.showy / 2)) toCrowd(tick, old.down ? 'down' : 'knock');
       sawDown = old.down;
       // it won an exchange a moment ago: a showy brain shows off as soon as it is safe (else it lets the moment go)
       if (tick < won && tick >= showUntil && safe(me, tick)) {
@@ -492,11 +535,15 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
         else won = -1;
       }
       if (tick < showUntil) {
-        if (old.down || (m.c.dist > SHOW.near && m.c.closing < SHOW.cut)) {
+        if (crowd && !me.touch) {                                      // (to the crowd: its back to the other robot, face to the fans)
+          if (tick - showFrom < LUCHA.crowd.turn) toward(m, me.x * 2, me.z * 2, 0); else swagger(tick - showFrom, true);
+          return reflexed('show');
+        }
+        if (!crowd && (old.down || (m.c.dist > SHOW.near && m.c.closing < SHOW.cut))) {
           swagger(tick - showFrom);
           return reflexed('show');
         }
-        showUntil = -1;                                                // (it comes on: back to the fight)
+        showUntil = -1;                                                // (it comes on, or touches it: back to the fight)
       }
       // stuck: told to drive, going nowhere, not against the other robot – back off, turning
       slowFor = drove > 0.5 && Math.hypot(me.vx, me.vz) < STUCK.speed && !me.touch ? slowFor + 1 : 0;
@@ -529,6 +576,11 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
       } else if (tick < backUntil) {                                   // backwards in a tight arc, out of its way
         order.forward = -1; order.turn = m.side;
         if (reflex === 'wriggle') swing();
+      } else if (tick < stareUntil && !me.touch) {                     // the stare-down: round it sideways, facing it
+        const a = Math.atan2(me.x - old.x, me.z - old.z) + m.side * 0.6, r = Math.max(m.c.dist, ROCK.near);
+        toward(m, old.x + Math.sin(a) * r, old.z + Math.cos(a) * r, LUCHA.stare.throttle);
+        if (tick === stareUntil - 1 && byId.has('push')) { then = 'push'; rocks = true; }   // (then "come on!" and the charge)
+        reflexed('show');
       } else if (then && rocks && m.c.dist > ROCK.near && m.c.closing < (tick < rockUntil ? ROCK.cut : ROCK.coming)) {
         // backed off to charge again: first "come on!" – rocking forwards and back, facing it – until it comes
         if (rockUntil < 0) { rockFrom = tick; rockUntil = tick + ROCK.ticks; note({ kind: 'show', what: 'comeon' }); }
