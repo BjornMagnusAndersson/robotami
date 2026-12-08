@@ -4474,6 +4474,54 @@ try {
     await page.context().close();
   }
 
+  // 28j. the chooser is easy to find: every block of his row that has something to choose (a number, a line, where the
+  //      arm goes, open or close) wears a gold tab on its top edge – a turn, which has nothing to choose, none; the first
+  //      block with a number says "tap the block to change it" and the first arm or claw "tap the block to choose",
+  //      pointing at it, once; after he has chosen something himself (two squares, the arm up, the claw closed) they stay
+  //      quiet after a reload; and his program with the arm up and the claw closed plays on the theatre's stage
+  {
+    page = await newPage(browser, { date: QUIET_DAY });
+    const seen = freshState();
+    seen.theatre.seen = true;                          // (he has seen Hannes's duet: his own row plays now)
+    await seed(page, url, { [KEY]: JSON.stringify(seen) });
+    await start(page);
+    await page.click('#labOpen');
+    await settled(page, 'lab');
+    const said = () => page.locator('#hannesText').textContent();
+    await page.click('#labBox [data-kind="forward"]');
+    ok(await said() === T.hannesSays.blockTip, `the first block with a number: Hannes says "${T.hannesSays.blockTip}"`);
+    await page.click('#labBox [data-kind="right"]');
+    await page.click('#labBox [data-kind="arm"]');
+    ok(await said() === T.hannesSays.partBlockTip, `the first arm block: "${T.hannesSays.partBlockTip}"`);
+    for (const kind of ['claw', 'wait']) await page.click(`#labBox [data-kind="${kind}"]`);
+    const tabs = await page.locator('#labRow .lb-block').evaluateAll(els => els.map(el => ({ kind: el.dataset.kind, tab: el.querySelector('.lb-pick')?.getBoundingClientRect().width ?? 0, block: el.getBoundingClientRect().width })));
+    ok(tabs.map(t => t.kind).join() === 'forward,right,arm,claw,wait' && tabs.filter(t => t.kind !== 'right').every(t => t.tab >= 24 && t.tab < t.block) && tabs.find(t => t.kind === 'right').tab === 0,
+      `the forward, arm, claw and wait blocks wear the tab, the turn doesn't (${tabs.map(t => `${t.kind} ${Math.round(t.tab)}`)})`);
+    await page.click('#labRow [data-kind="forward"]');
+    await page.click('#labChooser [data-squares="2"]');
+    await page.click('#labRow [data-kind="arm"]');
+    await page.click('#labChooser [data-to="up"]');
+    await page.click('#labRow [data-kind="claw"]');
+    await page.click('#labChooser [data-open="false"]');
+    const program = await fromSave(page, () => page.evaluate(k => JSON.parse(localStorage.getItem(k)).lab.programs.starter, KEY), p => p?.some(b => b.b === 'claw' && b.open === false));
+    ok(JSON.stringify(program.filter(b => b.b === 'arm' || b.b === 'claw')) === JSON.stringify([{ b: 'arm', to: 'up' }, { b: 'claw', open: false }]),
+      `the arm up and the claw closed, set in their choosers (${JSON.stringify(program.filter(b => b.b === 'arm' || b.b === 'claw'))})`);
+    const known = await fromSave(page, () => page.evaluate(k => JSON.parse(localStorage.getItem(k)).help.done, KEY), d => d?.blockTip && d?.partBlockTip === 2);
+    ok(known?.blockTip === 1 && known?.partBlockTip === 2, `the save counts that he chose himself (${JSON.stringify(known)})`);
+    await page.reload();
+    await waitReady(page);
+    await start(page);
+    await page.click('#labOpen');
+    await settled(page, 'lab');
+    await page.click('#labBox [data-kind="say"]');
+    ok(![T.hannesSays.blockTip, T.hannesSays.partBlockTip].includes(await said()), `after a reload, with a new block, Hannes keeps quiet about the choosers ("${await said()}")`);
+    await page.click('#labTheatre');
+    await settled(page, 'theatre');
+    ok(await reachShowPart(page, 'playing', 900) && await reachShowPart(page, 'over', 3000) && await page.locator('#theatreAgain').isVisible(), 'the show plays his row with the arm up and the claw closed to its end');
+    ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `the choosers: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+    await page.context().close();
+  }
+
   // 29. the letter hunt (src/ui/egg.js): six glowing letters hide around the game, each tapped in its place as a child
   //     would find it – a short turn of the camera in the workshop (the parts rack), the paint panel's corner, the top of
   //     the garage shelf, in the test hall beside the crate tower and behind the garden's flowers (the camera turned),
