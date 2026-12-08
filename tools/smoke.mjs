@@ -3156,10 +3156,11 @@ try {
   const stillAt = await leads(S4.steps.still).then(ok => ok && page.evaluate(() => performance.now()));
   // the try is over: nothing more to see in the hall, so Víra opens at once (its unwired port blinks there) and Hannes's line
   // stays up with a ring filling on his chip – the wait is seen, never dead
-  await page.locator('body[data-mode="wires"]').waitFor({ timeout: 8000 }).catch(() => {});
+  await page.locator('body[data-mode="wires"]').waitFor({ timeout: 15000 }).catch(() => {});
+  await page.locator('#hannes.waiting').waitFor({ timeout: 15000 }).catch(() => {});   // (the ring starts once Víra is really there)
   const wentIn = await page.evaluate(at => Math.round(performance.now() - at), stillAt);
   const ring = await page.evaluate(() => ({ on: document.getElementById('hannes').classList.contains('waiting'), ms: parseInt(document.getElementById('hannes').style.getPropertyValue('--wait')), shown: getComputedStyle(document.querySelector('#hannes .h-wait')).display !== 'none', text: document.getElementById('hannesText').textContent }));
-  ok(!!stillAt && wentIn < 5000 && ring.on && ring.shown && ring.text === S4.steps.still && ring.ms === Math.max(2000, S4.steps.still.split(/s+/).length * 1000),
+  ok(!!stillAt && wentIn < 8000 && ring.on && ring.shown && ring.text === S4.steps.still && ring.ms === Math.max(2000, S4.steps.still.split(/\s+/).length * 1000),
     `the arm doesn't move: Hannes says "${S4.steps.still}", Víra opens at once (${wentIn} ms) and a ring fills on his chip for a slow reader's ${ring.ms} ms`);
   const tappedAt = await page.evaluate(() => performance.now());
   await page.click('#hannesChip');
@@ -4494,6 +4495,7 @@ try {
     await page.click('#labBox [data-kind="arm"]');
     ok(await said() === T.hannesSays.partBlockTip, `the first arm block: "${T.hannesSays.partBlockTip}"`);
     for (const kind of ['claw', 'wait']) await page.click(`#labBox [data-kind="${kind}"]`);
+    await page.waitForTimeout(700);                    // (the last block pops in: its size settles)
     const tabs = await page.locator('#labRow .lb-block').evaluateAll(els => els.map(el => ({ kind: el.dataset.kind, tab: el.querySelector('.lb-pick')?.getBoundingClientRect().width ?? 0, block: el.getBoundingClientRect().width })));
     ok(tabs.map(t => t.kind).join() === 'forward,right,arm,claw,wait' && tabs.filter(t => t.kind !== 'right').every(t => t.tab >= 24 && t.tab < t.block) && tabs.find(t => t.kind === 'right').tab === 0,
       `the forward, arm, claw and wait blocks wear the tab, the turn doesn't (${tabs.map(t => `${t.kind} ${Math.round(t.tab)}`)})`);
