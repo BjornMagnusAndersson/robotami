@@ -7,7 +7,7 @@
    so the round shapes take an optional detail (segments or sides);
    the defaults are the smooth ones the shop uses.
    --------------------------------------------------------------- */
-import { Mesh, Group, InstancedMesh, BoxGeometry, CylinderGeometry, RingGeometry, TorusGeometry, LatheGeometry, SphereGeometry, CapsuleGeometry, ExtrudeGeometry, Shape, Object3D, Vector2, Vector3 } from 'three/webgpu';
+import { Mesh, Group, InstancedMesh, BoxGeometry, CylinderGeometry, RingGeometry, TorusGeometry, LatheGeometry, SphereGeometry, CapsuleGeometry, ExtrudeGeometry, Shape, Path, Object3D, Vector2, Vector3 } from 'three/webgpu';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -56,6 +56,46 @@ export const box = (w, h, d, material) => mesh(geo(`bx:${w}:${h}:${d}`, () => ne
  * along its length, so a material can make it wave (a flag: waving() in paint.js).
  */
 export const sheet = (w, h, d, material, steps = 12) => mesh(geo(`sh:${w}:${h}:${d}:${steps}`, () => new BoxGeometry(w, h, d, 1, 1, steps)), material);
+
+/**
+ * A cape's cloth (src/gfx/drape.js): a thick sheet hanging from its top edge (z = 0) down along −Z, its outside facing
+ * +Y. cloth = { length, top, hem, thick, wrap, tongues, cut }: `top` wide at the collar and `hem` wide at the hem, its
+ * middle bulging out (towards +Y) by `wrap`, and – with `tongues` – its hem cut into that many round tongues `cut` deep.
+ * `across` and `down` (0–1, from–to) make only that piece of it, `lift` thicker (a stripe lying on the cloth, showing on
+ * both its faces). material: one, or [outside and edges, lining] (the lining is its −Y face).
+ * @param {{ length: number, top: number, hem: number, thick: number, wrap?: number, tongues?: number, cut?: number }} cloth
+ * @param {any} material
+ * @param {{ across?: number[], down?: number[], lift?: number }} [piece]
+ */
+export function drapeSheet(cloth, material, { across = [0, 1], down = [0, 1], lift = 0 } = {}) {
+  const { length, top, hem, thick, wrap = 0, tongues = 0, cut = 0 } = cloth;
+  const key = `dr:${length}:${top}:${hem}:${thick}:${wrap}:${tongues}:${cut}:${across}:${down}:${lift}`;
+  return mesh(geo(key, () => {
+    const g = new BoxGeometry(1, thick + lift, 1, Math.max(2, Math.round(Math.max(2.4 * hem, 3 * tongues) * (across[1] - across[0]))), 1, Math.max(2, Math.round(6 * length * (down[1] - down[0]))));
+    const pos = g.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const s = across[0] + (pos.getX(i) + 0.5) * (across[1] - across[0]), d = down[0] + (0.5 - pos.getZ(i)) * (down[1] - down[0]);
+      const notch = tongues ? cut * (1 - Math.abs(Math.sin(Math.PI * tongues * s))) ** 2 : 0;   // how far its hem rises here
+      pos.setXYZ(i, (s - 0.5) * (top + (hem - top) * d), pos.getY(i) + wrap * (1 - (2 * s - 1) ** 2), -d * (length - notch));
+    }
+    g.computeVertexNormals();
+    g.groups.forEach((group, i) => { group.materialIndex = i === 3 ? 1 : 0; });                 // the box's −Y face is the lining
+    return g;
+  }), material);
+}
+
+/**
+ * A chunky flat plate cut out of an outline: points [[x, up], …] going round it, with round holes [[x, up, r], …] through
+ * it; h thick along +Y from y = 0 (its outline seen from +Y, `up` towards −Z: a mask's face on a front socket), every edge
+ * bevelled by `bevel`.
+ */
+export const cutout = (points, holes, h, material, bevel = 0.05) => mesh(geo(`cu:${points}:${holes}:${h}:${bevel}`, () => {
+  const shape = new Shape(points.map(([x, up]) => new Vector2(x, up)));
+  for (const [x, up, r] of holes) shape.holes.push(new Path().absarc(x, up, r, 0, Math.PI * 2, true));
+  const b = Math.min(bevel, h / 3);
+  return new ExtrudeGeometry(shape, { depth: h - 2 * b, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelOffset: -b, bevelSegments: 1, curveSegments: 8 })
+    .translate(0, 0, b).rotateX(-Math.PI / 2);
+}), material);
 
 /** A cylinder standing on the Y axis (axles, servo disks, rods). */
 export const cylinder = (r, h, material, sides = 40) =>

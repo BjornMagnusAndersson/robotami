@@ -41,9 +41,9 @@ import { PALETTE, cleanProgram } from '../logic/program.js';
  * paint of its own in Mála: CHAPTER_PAINT, 'gear' = Gírval, a gear for any wheel: canGear). Each gets the
  * number of its first station (`first`): the stations of the chapters with the same letter are counted on one after
  * another (the lab's are 1–3, the bowling alley's go on from 4 …), so a chapter put in between moves the numbers after
- * it – never an id.
+ * it – never an id. A resting lesson (RESTING) is left off its chapter: not on the map, no station number.
  */
-export const CHAPTERS = [
+const BOOK = [
   { id: 'smidjan', icon: 'build', tracks: ['E', 'P'], letter: 'S', lessons: SMIDJAN },
   { id: 'stofan', icon: 'book', tracks: ['M', 'P'], letter: '', lessons: STOFAN },
   { id: 'keiluhollin', icon: 'pin', tracks: ['P', 'M', 'E'], letter: '', lessons: KEILUHOLLIN },
@@ -56,7 +56,15 @@ export const CHAPTERS = [
   { id: 'hjolin', icon: 'wheel', tracks: ['E', 'P', 'M'], letter: '', lessons: HJOLIN, card: true, prize: 'gear' },
   { id: 'orka', icon: 'bolt', tracks: ['E', 'P', 'M'], letter: '', lessons: ORKA, card: true },
   { id: 'vinnur', icon: 'crate', tracks: ['C', 'E', 'M'], letter: '', lessons: VINNUR, card: true, prize: 'brush' },
-].map((c, i, list) => ({
+];
+
+/**
+ * Lessons resting off the course map until they are remade: their records stay (the tests still run them, a notebook
+ * page he already has still opens), he just never meets them. c1-fair: to be remade after the visit (owner, 8 Dec).
+ */
+const RESTING = new Set(['c1-fair']);
+
+export const CHAPTERS = BOOK.map(c => ({ ...c, lessons: c.lessons.filter(l => !RESTING.has(l.id)) })).map((c, i, list) => ({
   ...c, first: 1 + list.slice(0, i).filter(b => b.letter === c.letter).reduce((n, b) => n + b.lessons.length, 0),
 }));
 
@@ -74,8 +82,8 @@ export function station(id) {
   return `${chapter.letter}${chapter.first + chapter.lessons.findIndex(l => l.id === id)}`;
 }
 
-/** Every lesson of the course, by id. */
-export const LESSONS = new Map(CHAPTERS.flatMap(c => c.lessons.map(l => [l.id, l])));
+/** Every lesson of the course, by id – the resting ones too. */
+export const LESSONS = new Map(BOOK.flatMap(c => c.lessons.map(l => [l.id, l])));
 
 /**
  * The band lesson `l` runs at for him: the lowest of his bands in its areas (an area he has no band in yet: band 1),

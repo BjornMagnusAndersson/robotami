@@ -787,7 +787,8 @@ const aimed = (turn, hold, rest = 4) => [...(turn ? [['drive', 0, Math.sign(turn
 test('chapter 1, Keiluhöllin, comes after chapter 0 on the course map: its stations go on from 4, every lesson in it', () => {
   assert.deepEqual(CHAPTERS.map(c => c.id).slice(0, 3), ['smidjan', 'stofan', 'keiluhollin'], 'the bowling alley is the station after the lab');
   const bowling = CHAPTERS[2];
-  assert.deepEqual(bowling.lessons.map(l => l.id), ['c1-crash', 'c1-rolls', 'c1-domino', 'c1-bowler', 'c1-heavy', 'c1-fast', 'c1-fair'], 'heavy or light before fast or slow: fast or slow pushes the heavy ball, so heavy or light comes first; the fair test, which needs both, is last');
+  assert.deepEqual(bowling.lessons.map(l => l.id), ['c1-crash', 'c1-rolls', 'c1-domino', 'c1-bowler', 'c1-heavy', 'c1-fast'], 'heavy or light before fast or slow: fast or slow pushes the heavy ball, so heavy or light comes first');
+  assert.ok(LESSONS.has('c1-fair') && !CHAPTERS.some(c => c.lessons.some(l => l.id === 'c1-fair')), 'the fair test rests off the map until it is remade, its record kept');
   assert.ok(bowling.first === CHAPTERS[1].first + CHAPTERS[1].lessons.length, 'its first station is number 4, after the lab\'s 1–3');
   assert.ok(bowling.lessons.every(l => LESSONS.get(l.id) === l && l.chapter === 'keiluhollin'));
   assert.equal(nextLesson('c0-clock'), null, 'a chapter\'s last lesson leads to no other chapter\'s');
@@ -1039,7 +1040,7 @@ const tilting = (holds, gap = 0.6) => holds.flatMap((h, i) => [...(i ? [['drive'
 // the top (the meter must answer by itself)
 const HANDS = [[16], Array(40).fill(0.4), [3, 2, 1, 12], [7, 10]];
 
-test('chapter 3, Sterkur grunnur, comes after the first programs on the course map: its stations go on from 18, every lesson in it – its Lokaverk last, then its card', () => {
+test('chapter 3, Sterkur grunnur, comes after the first programs on the course map: its stations go on from 17, every lesson in it – its Lokaverk last, then its card', () => {
   assert.deepEqual(CHAPTERS.slice(0, 5).map(c => c.id), ['smidjan', 'stofan', 'keiluhollin', 'forritin', 'grunnur']);
   const base = CHAPTERS[4];
   assert.deepEqual(base.lessons.map(l => l.id), ['c3-tip', 'c3-legs', 'c3-low', 'c3-wide', 'c3-weird', 'c3-final']);
@@ -1047,7 +1048,7 @@ test('chapter 3, Sterkur grunnur, comes after the first programs on the course m
   assert.ok(['c3-weird', 'c3-tip', 'c7-brake', 'c1-bowler', 'nope'].every(id => rewardAfter(id) === null), 'and no other lesson (only a chapter\'s Lokaverk; the first chapters have no card)');
   assert.ok(typeof T.lessons.chapters.grunnur.card === 'string' && typeof T.lessons.chapterDone === 'string', 'the card\'s words');
   assert.equal(base.first, CHAPTERS[3].first + CHAPTERS[3].lessons.length, 'its first station is number 17, after the first programs\' 10–16');
-  assert.equal(station('c3-final'), '23');
+  assert.equal(station('c3-final'), '22');
   assert.ok(base.lessons.every(l => LESSONS.get(l.id) === l && l.chapter === 'grunnur' && l.band === 1), 'every lesson works at band 1');
   assert.equal(T.lessons.chapters.grunnur.name, 'Sterkur grunnur');
   assert.ok(lessonProblems({ ...L('c3-wide'), steps: [{ ...L('c3-wide').steps[1], robot: 'example:nope' }] }, T.lessons).some(p => p.includes('no ready robot')), 'a step\'s robot must be one of Hannes\'s');
@@ -1548,11 +1549,11 @@ test('chapter 7, a steady landing: the weird robot mostly goes over landing a Mo
 /** The block kinds of a row (src/logic/program.js kindOf, as the palette names them). */
 const kinds = row => row.map(b => (b.b === 'turn' ? b.dir : b.b));
 
-test('chapter 2, Fyrstu forritin, comes after the bowling alley on the course map: stations 11–17, every lesson with Hannes\'s robot, in the lab but Keiluforritið in the hall – its Lokaverk last, then its card', () => {
+test('chapter 2, Fyrstu forritin, comes after the bowling alley on the course map: stations 10–16, every lesson with Hannes\'s robot, in the lab but Keiluforritið in the hall – its Lokaverk last, then its card', () => {
   const programs = CHAPTERS.find(c => c.id === 'forritin'), bowling = CHAPTERS.find(c => c.id === 'keiluhollin');
   assert.equal(CHAPTERS.indexOf(programs), CHAPTERS.indexOf(bowling) + 1, 'between the bowling alley and the strong base (LEARNING\'s chapter 2)');
   assert.deepEqual(programs.lessons.map(l => l.id), ['c2-hannes', 'c2-steps', 'c2-line', 'c2-turn', 'c2-dance', 'c2-pins', 'c2-bugs']);
-  assert.deepEqual(programs.lessons.map(l => station(l.id)), ['11', '12', '13', '14', '15', '16', '17'], 'numbered on from the bowling alley\'s 4–10');
+  assert.deepEqual(programs.lessons.map(l => station(l.id)), ['10', '11', '12', '13', '14', '15', '16'], 'numbered on from the bowling alley\'s 4–9');
   assert.equal(station('s2-servo'), 'S2');
   assert.equal(rewardAfter('c2-bugs'), programs, 'the chapter\'s card follows its Lokaverk');
   assert.ok(T.lessons.chapters.forritin.name === 'Fyrstu forritin' && typeof T.lessons.chapters.forritin.card === 'string');
