@@ -152,9 +152,10 @@ const PARKED = { after: 180, every: 6, move: 0.08, turn: 0.03, level: 0.8, lying
 // A claw finger (0.1) can have a robot of 5 or more lie on it, tipped over onto its side or back: that weight passes through
 // the finger between the floor and its stops, and with the world's 4 rounds the light finger never settles – it rattles at
 // 5–15 radians per second and shakes the whole robot like a fish on a deck (B-090 again, owner 8 Dec). While the robot lies
-// (its up at most `down`, until it is above `up` again) its fingers get `rounds` more, which settle them. Only then: standing,
-// the fingers grip and swing as tuned (more rounds make every contact stiffer and change what the tests and the hall measure)
-const FINGER = { rounds: 12, down: PARKED.lying, up: 0.5 };
+// (its up at most `down`, until it is above `up` again) and no order has moved it for `idle` steps, its fingers get `rounds` more,
+// which settle them. Only then: standing, or pushing itself up with its arm, the fingers grip and swing as tuned (more rounds
+// make every contact stiffer and change what the tests and the hall measure)
+const FINGER = { rounds: 12, down: PARKED.lying, up: 0.5, idle: 60 };
 const LOOK_DOWN = 50;                   // clearance() looks this far down (units); further counts as nothing under it
 const TOUCH = 0.2;                      // tilt(): a piece whose lowest point is this near the ground under it touches it
 const UP = new Vector3(0, 1, 0), RIGHT = new Vector3(1, 0, 0), ONE = new Vector3(1, 1, 1);
@@ -313,7 +314,7 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, pitch = 0, team =
   let moving = [];                       // the servos and fingers as a list (work() and gears() go through them every step)
   // how hard the parts without a motor of their own work now, 0–1 (see busy): a bubble blower blows whenever it has power
   const busy = new Map(built.parts.filter(p => p.def.blower).map(p => [p.n, 1]));
-  let looked = 0;                        // steps counted by steady()
+  let looked = 0, idle = 0;              // steps counted by steady(); steps since an order moved the robot (see stir)
   let firm = false;                      // true while the claw fingers have extra solver rounds (the robot lies down, see FINGER)
   let stood = 0, calm = 0;               // steps in a row every wheel has been braked; steps in a row it barely moved as well
   let shifting = false;                  // true while a gearbox still has to bring its wheel to the speed it was given
@@ -448,20 +449,26 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, pitch = 0, team =
     return away;
   }
 
-  /** An order to an arm joint: wake the robot, and it must lie quiet a while again before it sleeps (see park). */
+  /** An order to an arm joint, or a carry: wake the robot, and it must lie quiet a while again before it sleeps (see park). */
   function stir() {
     list[0].body.wakeUp();
-    calm = 0;
+    calm = idle = 0;
+    settle(false);
   }
 
-  /** Every few steps: a robot that lies down gets its claw fingers extra solver rounds (until it stands up again), see FINGER. */
+  /** The claw fingers get their extra solver rounds (on) or the robot's usual ones, see FINGER. */
+  function settle(on) {
+    if (on === firm) return;
+    firm = on;
+    for (const e of list) if (e.b.joint?.link.joint === 'finger') e.body.setAdditionalSolverIterations(on ? Math.max(heavy, FINGER.rounds) : heavy);
+  }
+
+  /** Every few steps: a robot that lies down and has not been moved by an order for a moment settles its claw fingers (until it stands up again). */
   function steady() {
+    idle++;
     if (++looked % PARKED.every) return;
     const r = list[0].body.rotation(), up = 1 - 2 * (r.x * r.x + r.z * r.z);
-    const lying = firm ? up < FINGER.up : up <= FINGER.down;
-    if (lying === firm) return;
-    firm = lying;
-    for (const e of list) if (e.b.joint?.link.joint === 'finger') e.body.setAdditionalSolverIterations(lying ? Math.max(heavy, FINGER.rounds) : heavy);
+    settle(idle >= FINGER.idle && (firm ? up < FINGER.up : up <= FINGER.down));
   }
 
   /** Put the robot to sleep once it has stood on braked wheels and barely moved for PARKED.after steps. */
@@ -714,6 +721,7 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, pitch = 0, team =
      * pieces turn round the main body's middle together, so nothing is torn apart (the theatre's guard, src/sim/show.js).
      */
     carry(pos, quat, dt) {
+      stir();
       const main = list[0].body, m = main.translation(), have = new Quaternion().copy(main.rotation());
       const turn = new Quaternion().copy(quat).multiply(have.invert());
       if (turn.w < 0) turn.set(-turn.x, -turn.y, -turn.z, -turn.w);          // the short way round
