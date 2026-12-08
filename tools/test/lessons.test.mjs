@@ -991,6 +991,16 @@ test('chapter 1, a fair test: Hannes shows two runs, then the card asks – then
   const [shown, other] = first.lesson.shows;
   assert.equal(shown, first.lesson.tally[0], 'the card shows the pins of the first run');
   assert.ok(other >= 8 && other - shown >= 5, `and the second run's: ${first.lesson.shows}`);
+  // each of his runs is one run from the start line: once it is done the arrow (and start again) sleep – only the next step's button is awake
+  const after = setUp(record, { guess: 'speed' });
+  await play(after, [['drive', 0, 0, 12], ['drive', 0, 0, 12], ['pace', 'slow'], ['drive', 1, 0, 0.2], ['drive', 0, 0, 8]]);
+  assert.equal(after.lesson.step.say, 'off', 'the heavy run is done: the batteries come off');
+  assert.ok(!allow.button('drive') && !allow.button('reset') && allow.button('pace'), 'the arrows and start again sleep after his run; only the speed switch is awake');
+  after.hall?.leave();
+  const last = setUp(record, { guess: 'speed' });
+  await play(last);
+  assert.ok(last.done && !allow.button('drive') && !allow.button('reset') && !allow.button('pace'), 'after his last run nothing is awake until he closes the card');
+  last.hall?.leave();
   // "start again" in a run of his own sets that run up anew – it never takes him back to Hannes's runs
   const again = setUp(record, { guess: 'speed' });
   await play(again, [['drive', 0, 0, 12], ['drive', 0, 0, 12], ['pace', 'slow'], ['drive', 1, 0, 0.1], ['reset'], ['drive', 0, 0, 0.2]]);

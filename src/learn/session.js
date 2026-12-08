@@ -10,7 +10,11 @@
      awake.
    - A step may bring another of Hannes's ready robots (its `robot`):
      it is lent to the workbench as the step opens (the same robot, its
-     wheels set wide …), so the next try changes one thing.
+     wheels set wide …), so the next try changes one thing. In the hall it is
+     put on right there (src/main.js refit: a quick wipe, a pop of sparks).
+     A step that sets the hall up itself (`fresh`, `runs`, or such a robot)
+     hears the hall only once its line is said, and the hall then does
+     Hannes's part (the lesson's `hand`).
    - Every change on the workbench and every look in the test hall go
      to the lesson; "start again" in the hall takes it back to the
      first step of that visit. A step may set out other toys (its
