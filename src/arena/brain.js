@@ -79,7 +79,7 @@
                tactics.js 'hunt'), and pops one
      bow       the loser of a round bows (its nose bobs, an arm dips):
                as the next round's countdown starts, or after the
-               fight back on its wheels; the round's winner flourishes
+               fight back on its wheels; the round's winner flourishes (1.5 s) and then bows
                at once (the fight's winner dances its victory dance
                instead: src/arena/bout.js)
    Each goes into the log ('show', what: faceoff, taunt, comeon,
@@ -94,7 +94,7 @@
    random numbers it is given (src/core/rng.js).
    --------------------------------------------------------------- */
 import { span } from '../core/ease.js';
-import { TACTICS, toward, wrap, skid, brake, armTo, armsTo, hammers } from './tactics.js';
+import { TACTICS, FLIP, toward, wrap, skid, brake, armTo, armsTo, hammers } from './tactics.js';
 
 /**
  * A style (a personality): how much it likes each tactic (like: tactic id → weight; 0 = never), how many steps old its
@@ -104,14 +104,15 @@ import { TACTICS, toward, wrap, skid, brake, armTo, armsTo, hammers } from './ta
  * its chance of showing off when it has won an exchange or the other robot went down (showy), for how many steps at the
  * start it goes for the middle first, so that the first clash is there and not in a corner (open), its chance of backing
  * off to charge again when it is losing a shove (backs), its chance of making a push from afar a feint (feint) and its
- * flourishes – the first of them its build can do is its own (flair: moves of FLAIR's lists; leaned() gives them).
- * @typedef {{ like: Record<string, number>, react: number, every: number, edge: number, aim: number, slip: number, patience: number, showy: number, open: number, backs: number, feint: number, flair: string[] }} Style
+ * flourishes – the first of them its build can do is its own (flair: moves of FLAIR's lists; leaned() gives them) and whether
+ * its flipper plate also works between flips (crew: his robot's only – the other robots' balance was tuned without it).
+ * @typedef {{ like: Record<string, number>, react: number, every: number, edge: number, aim: number, slip: number, patience: number, showy: number, open: number, backs: number, feint: number, flair: string[], crew?: boolean }} Style
  */
 
 /** @type {Record<string, Style>} */
 export const STYLES = {
   // his robot: as clever as Hannes can make it, the same in every fight (FIGHTS.md §3.5) – it uses what he built
-  his: { like: { centre: 0.9, push: 1.25, flank: 0.9, bait: 1, guard: 0.8, grab: 1.3, flip: 1.4, spin: 1.4, dash: 1.2, hunt: 1.3, bonk: 1.3 }, react: 8, every: 6, edge: 3, aim: 0.4, slip: 0.05, patience: 110, showy: 0.6, open: 0, backs: 0.6, feint: 0.35, flair: [] },
+  his: { like: { centre: 0.9, push: 1.25, flank: 0.9, bait: 1, guard: 0.8, grab: 1.3, flip: 1.4, spin: 1.4, dash: 1.2, hunt: 1.3, bonk: 1.3 }, react: 8, every: 6, edge: 3, aim: 0.4, slip: 0.05, patience: 110, showy: 0.6, open: 0, backs: 0.6, feint: 0.35, flair: [], crew: true },
   // pushy (Frekja): loves to shove, charges straight, rides close to the edge, reacts a little slower – and seldom backs
   // off when it is losing a shove (it keeps on pushing)
   pushy: { like: { centre: 0.7, push: 1.25, flank: 0.6, bait: 0.5, guard: 0.4, grab: 0.8, flip: 0.8, spin: 0.8, dash: 1.3, hunt: 0.6 }, react: 16, every: 8, edge: 2.2, aim: 0.9, slip: 0.15, patience: 110, showy: 0.9, open: 0, backs: 0.4, feint: 0.2, flair: [] },
@@ -181,7 +182,7 @@ const RIGHT = { hold: 12, rising: 0.01, most: 90, back: -0.5 };
 // exchange it won; it ends early when the other robot comes within `near` or on faster than `cut`. Its honks and arm
 // pumps keep time every `beat` steps; a bow lasts `bow` steps, its nose bobbing in the first `bob`; a round's winner
 // flourishes for `flourish` steps
-export const SHOW = { taunt: 45, edge: 4, far: 8, closing: 1.5, gap: 300, wait: 120, near: 7.2, cut: 2, beat: 8, bow: 60, bob: 12, flourish: 60 };
+export const SHOW = { taunt: 45, edge: 4, far: 8, closing: 1.5, gap: 300, wait: 120, near: 7.2, cut: 2, beat: 8, bow: 60, bob: 12, flourish: 90 };
 // the face-off in the countdown: it swaggers from `from` steps before the start until `square` steps before it, then turns back the way it stood
 export const FACE = { from: 110, square: 60 };
 // an exchange: one robot shoved the other back this many units (along the line between them as they met) while they
@@ -196,8 +197,8 @@ export const ROCK = { ticks: 36, near: 6.8, coming: 1, cut: 2 };
 // `chance` + `showy` × the style's showy (a show-off plays to the crowd almost always; only further than SHOW.edge from
 // an edge); the stare-down after the referee parts them lasts `ticks`, circling at `throttle`, then "come on!" and the
 // charge; angry: it stands `look` steps (looking at what it lost), backs up `back` steps and charges; its free arms
-// strike for `blow` steps, then rise for as many
-export const LUCHA = { blow: 24, crowd: { ticks: 40, turn: 14, chance: 0.2, showy: 0.8 }, stare: { ticks: 60, throttle: 0.55 }, angry: { look: 24, back: 24 } };
+// strike for `blow` steps, then sway up and `to` radians down from up, `half` steps each way
+export const LUCHA = { blow: 24, sway: { half: 60, to: 0.9 }, crowd: { ticks: 40, turn: 14, chance: 0.2, showy: 0.8 }, stare: { ticks: 60, throttle: 0.55 }, angry: { look: 24, back: 24 } };
 
 /**
  * What a robot looks like to its own brain at one step (src/arena/bout.js writes it): where it stands (x, z), the way it
@@ -226,8 +227,8 @@ export const LUCHA = { blow: 24, crowd: { ticks: 40, turn: 14, chance: 0.2, show
 /**
  * The buttons a brain presses at one step – the same as his in the hall (src/ui/drive.js): forward and turn (−1 … 1),
  * arm (1 up, −1 down, 0 none) on servo number `servo` (an index into its arms; −1: every arm at once, as a program's arm
- * block moves them), claw (1 open, −1 close), boost and horn (1 held).
- * @typedef {{ forward: number, turn: number, arm: number, servo: number, claw: number, boost: number, horn: number }} Order
+ * block moves them), claw (1 open, −1 close), boost, horn and throw (1 held).
+ * @typedef {{ forward: number, turn: number, arm: number, servo: number, claw: number, boost: number, horn: number, throw: number }} Order
  */
 
 /** A blank picture of a robot. @returns {Picture} */
@@ -259,7 +260,7 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
   const usable = TACTICS.filter(t => (style.like[t.id] ?? 1) > 0 && t.needs(mine, theirs));
   const byId = new Map(usable.map(t => [t.id, t]));
   /** @type {Order} */
-  const order = { forward: 0, turn: 0, arm: 0, servo: 0, claw: 0, boost: 0, horn: 0 };
+  const order = { forward: 0, turn: 0, arm: 0, servo: 0, claw: 0, boost: 0, horn: 0, throw: 0 };
   /** @type {import('./tactics.js').Mind} */
   const m = {
     me: null, foe: pictures[0], them: null, c: { dist: 0, closing: 0, faces: 0, myFace: 0, myEdge: 0, foeEdge: 0 }, tick: 0,
@@ -283,8 +284,14 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
   // all its servo arms (not a flipper plate): they swing together when they are all its lifting arms, else in turn
   const arms = hammers(mine), together = arms.length > 1 && mine.arms.every(a => !a.lifts || arms.includes(a));
   let turn = 0;                                      // which of its arms swings now (in turn)
-  const free = arms.filter(a => !mine.claws.some(c => c.servo === a.index));   // its arms with no claw on them (a claw has its own tactics)
-  const HANDS = ['bonk', 'hunt', 'grab'];            // the tactics that work its arms themselves
+  // the arms a tactic moves itself: the first claw's (grab, hunt – and never anything else: a claw arm held out sways its robot off its
+  // feet), the first lifter's (flip: a plate's arm and its own, a fork's arm), the first spinner's (spin); bonk swings them all. Every
+  // other arm – a plain arm, a second claw's – is free: it works in whatever tactic runs (below)
+  const owns = new Map([[mine.lifters[0]?.servo, ['flip']], [mine.lifters[0]?.carrier, ['flip']], [mine.spinners[0]?.carrier, ['spin']]]);
+  /** Its arms free to work while the tactic `id` runs. @param {string} id */
+  const crew = id => (id === 'bonk' ? [] : arms.filter(a => a.index !== mine.claws[0]?.servo && !owns.get(a.index)?.includes(id)));
+  const plate = style.crew ? mine.lifters.find(l => l.kind === 'flipper' && l.carrier < 0) : undefined;   // a flipper plate on the body: it works in every tactic but its own too
+  let plateFired = -Infinity;                        // the step the plate last snapped up outside its own tactic
   let strikeUntil = -1;                              // its free arms come down until this step (a blow), then go up again for as long
   /** True when its build can do flourish `f`: a honk needs a horn, a flex a lifting arm, the others driven wheels. */
   const can = f => (f === 'honk' ? mine.horns > 0 : f === 'flex' ? !!lifter : mine.wheels > 0);
@@ -334,7 +341,7 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
   /**
    * Break a stalemate (a clinch) off at step tick: it backs off, and then does one of three things, picked by its
    * style's liking for them (and what its build can do): circle (come again from the side), feint (back off further, then
-   * charge straight at it) or a tool try (its flip, grab, spin or dash, started after backing off). What it was doing
+   * charge straight at it) or a tool try (its flip, grab, spin, throw or dash, started after backing off). What it was doing
    * counts as failed for a while, so the same thing is not picked again at once. `losing`: it is losing a shove – it
    * backs off to charge again (a feint), nothing else. A feint's charge may start with the "come on!" rock (the showier,
    * the likelier).
@@ -345,7 +352,7 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
       /** @type {[string, number][]} */
       const options = [['circle', style.like.flank ?? 1]];
       if (byId.has('push')) options.push(['feint', style.like.push ?? 1]);
-      for (const id of ['flip', 'grab', 'spin', 'dash', 'bonk']) if (byId.has(id) && id !== tactic) options.push([id, (style.like[id] ?? 1) * 1.5]);
+      for (const id of ['flip', 'grab', 'spin', 'throw', 'dash', 'bonk']) if (byId.has(id) && id !== tactic) options.push([id, (style.like[id] ?? 1) * 1.5]);
       let pick = rng.next() * options.reduce((sum, [, w]) => sum + w, 0);
       for (const [id, w] of options) { move = id; if ((pick -= w) < 0) break; }
     }
@@ -490,9 +497,30 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
     else if (flourish) order.turn = Math.floor(t / (SHOW.beat * 1.5)) % 2 ? -0.35 : 0.35;
   }
 
+  /** Where an arm at ready is at step tick: up, or `to` radians down from it, a swing every LUCHA.sway.half steps. */
+  const sway = tick => (Math.floor(tick / LUCHA.sway.half) % 2 ? LUCHA.sway.to : 0);
+
+  /**
+   * Its flipper plate when the flip tactic isn't working it: up like a shield, and – the other robot near and in front
+   * – down like a ramp; when the other robot is on it the plate snaps up (the same move as the flip tactic's, and just as real).
+   * @param {number} tick
+   */
+  function work(tick) {
+    const { me, c } = m, tool = m.tool('flipper'), j = me.arms[plate.servo];
+    if (!tool?.live || !j) return;
+    const down = tick - plateFired >= FLIP.rearm && c.dist < FLIP.lower && c.myFace > 0.5;
+    if (!down) { armTo(m, plate.servo, 0); return; }
+    armTo(m, plate.servo, j.floor);
+    if (j.at >= j.floor * 0.8 && tool.gap < FLIP.on) {
+      plateFired = tick;
+      order.arm = 1; order.servo = plate.servo;
+      note({ kind: 'act', what: 'flip' });
+    }
+  }
+
   /** Let go of every button. */
   function release() {
-    order.forward = 0; order.turn = 0; order.arm = 0; order.claw = 0; order.boost = 0; order.horn = 0;
+    order.forward = 0; order.turn = 0; order.arm = 0; order.claw = 0; order.boost = 0; order.horn = 0; order.throw = 0;
   }
 
   return {
@@ -616,10 +644,13 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
           choose(tick);
           if (tactic === was) start(was, tick);                        // the same again: a fresh try
         }
-        // its other arms don't hang about while it flips or pushes: up and ready while they are apart, down on the other
-        // robot whenever they touch – a blow with every push (when the tactic isn't moving an arm itself this step)
+        // no arm hangs about while the robot fights, whatever tactic it is in (a tactic moves only its own tool's arms): a flipper
+        // plate is ready to snap up whenever the other robot comes onto it, the other arms sway up and ready while they are apart
+        // and come down on the other robot whenever they touch – a blow with every push (when no arm was moved this step)
         if (me.touch && tick >= strikeUntil + LUCHA.blow) strikeUntil = tick + LUCHA.blow;   // (a whole blow down, a whole swing up: never a twitch)
-        if (free.length && !order.arm && !HANDS.includes(tactic)) armsTo(m, free, tick < strikeUntil ? Infinity : 0);
+        if (!order.arm && plate && tactic !== 'flip') work(tick);
+        const free = crew(tactic);
+        if (!order.arm && free.length) armsTo(m, free, tick < strikeUntil ? Infinity : sway(tick));
       }
       // the last word: near the edge, going out (forwards or backwards) – steer for the middle instead, unless it is
       // shoving the other robot right in front of it

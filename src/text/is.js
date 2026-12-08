@@ -344,7 +344,7 @@ export const T = {
     // CHECK  what each robot's fight brain is doing (src/arena/tactics.js and the reflexes in src/arena/brain.js): for a name bubble over it
     tactics: {
       centre: 'Miðjan', push: 'Ýta', flank: 'Hringsóla', bait: 'Nautabaninn', guard: 'Verja', grab: 'Grípa og draga',
-      flip: 'Velta', spin: 'Snúðshögg', dash: 'Loftskellur', bonk: 'Hamarshögg',
+      flip: 'Velta', spin: 'Snúðshögg', throw: 'Kast', dash: 'Loftskellur', bonk: 'Hamarshögg',
       edge: 'Brúnarvörn', right: 'Rétta sig', wriggle: 'Losna', rest: 'Hvíla', dizzy: 'Smá svimi', unstick: 'Losna', break: 'Aftur á bak', show: 'Sýna sig', hunt: 'Víraveiðar',
     },
     // CHECK  what happened to a robot in the fight (src/arena/effects.js EFFECTS): "a part came loose", "a wire popped out",

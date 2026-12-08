@@ -23,14 +23,21 @@
              is beyond it and drive it there
      flip    lower the flipper plate (its tell: a ramp in front) and
              drive under it, snap the plate up once it is on it and
-             push on behind the plate; again after it has re-armed.
+             push on behind the plate; again after it has re-armed. A
+             plate on the end of an arm brings the arm down first; a
+             fork on a lifting arm does the same with the arm itself:
+             down, under it, up – a fork lift.
              It reads the other robot's build: a Brynja wedge on the
              front facing it can't be got under (it likes flipping
              less then), and snaps that tipped nothing are a miss –
              tried less for a while (FIGHTS.md §3.3)
      spin    (hit and run) the spinner on: a glancing pass at its
              side; after a hit back off – if there is room behind and
-             it isn't coming on – and again
+             it isn't coming on – and again (a spinner on an arm: the
+             arm comes down first)
+     throw   (the Kastari) it comes on facing it and, near enough, lets
+             the spring go: the arm swings over its head – a dry throw,
+             there is no ball in the ring – and winds back; again
      dash    (boost slam) line it up from afar, back up a little
              (its tell), then boost and ram it
      bonk    (the arm as a hammer, FIGHTS.md §2.4) its servo arms that
@@ -44,7 +51,7 @@
              plate that must stay put, picked in turn step by step):
              every arm he built does something
      hunt    (the cable hunt, FIGHTS.md §2: protect your cables) with a
-             tool – a claw, a flipper, a spinner, a scoop – it picks
+             tool – a claw, a flipper or a spinner – it picks
              the other robot's plug that faces it most (its eyes on
              it: the tell), circles round until it comes at the plug
              straight on, and strikes it with the tool at full speed
@@ -82,10 +89,13 @@ const GRAB = { drag: 0.6, open: 7, low: 1.5, close: 0.35, squeeze: 45, lift: 0.4
 // driven up onto it (within `on` units of the plate's middle), re-arms for `rearm` steps, at most `shots` times, and it
 // gives up after `give` steps; it counts as done well when a snap tipped the other robot at least to `tipped` (its up);
 // facing a Brynja front (the other robot facing it at least `faces`) it scores `shielded` times as much
-const FLIP = { lower: 14, keep: 2, on: 0.5, rearm: 60, shots: 3, give: 420, tipped: 0.85, faces: 0.6, shielded: 0.5 };
+export const FLIP = { lower: 14, keep: 2, on: 0.5, rearm: 60, shots: 3, give: 420, tipped: 0.85, faces: 0.6, shielded: 0.5 };
 // a spinner pass: aim `side` units beside it; after a hit back off for `away` steps – only with `room` units behind it
 // and the other robot not coming on (else it keeps pressing, the rotor on it); done after `passes`, gives up after `give`
 const SPIN = { side: 0.6, away: 30, room: 5, passes: 3, give: 480 };
+// a throw: from `near` units apart (middle to middle) facing it at least `face` it lets the arm go for `swing` steps, then waits
+// `rearm` steps; at most `shots` throws; done after them (ok when a tool hit landed), or after `give` steps
+const TOSS = { near: 6.4, face: 0.8, swing: 50, rearm: 70, shots: 3, give: 360 };
 // a dash: from `near` to `far` units apart (middle to middle: touching is ≈ 5.5) it lines up this straight (cosine),
 // backs up for `rev` steps and rams for at most `ram`
 const DASH = { near: 7, far: 20, rev: 12, ram: 45, face: 0.97 };
@@ -110,8 +120,9 @@ const HUNT = {
   seen: -0.3, behind: -0.8, stuck: 1.5, clear: 0.9, near: 5.5, far: 17, closing: 4, orbit: 8.5, cone: 0.8, slow: 2, open: 0.7, pinch: 0.9, squeeze: 20, level: 0.6, runup: 8,
   lost: -0.2, bump: 24, away: 30, tries: 2, high: 0.25, give: 240, again: 420, guard: 1.5,
 };
-// the tools it hunts with, the hardest hitter first (src/arena/effects.js PUNCH)
-const HUNTERS = ['spinner', 'flipper', 'scoop', 'claw'];
+// the tools it hunts with, the hardest hitter first (src/arena/effects.js PUNCH); a scoop is a shover – measured, hunting with it
+// lost most of its fights (scoop car 13 → 4 of 48)
+const HUNTERS = ['spinner', 'flipper', 'claw'];
 
 /**
  * Drive towards the point (x, z) at `throttle` (0–1): turn to face it, and drive only while facing it roughly.
@@ -162,6 +173,28 @@ export function armTo(m, servo, place) {
   m.order.servo = servo;
   m.order.arm = Math.abs(gap) < 0.02 ? 0 : gap > 0 ? -1 : 1;
 }
+
+/**
+ * Hold the arm buttons so the arms of `list` (indices; −1 = none) walk to `place` (as armTo; Infinity: down to the floor),
+ * one after the other: the first one that is not there yet is the one picked.
+ * @param {Mind} m
+ * @param {number[]} list
+ * @param {number} place
+ */
+export function walkArms(m, list, place) {
+  /** True when arm k is at `place` already (or there is no such arm). */
+  const there = k => { const j = m.me.arms[k]; return !j || Math.abs(Math.min(place, j.floor, j.span) - j.at) < 0.02; };
+  const k = list.find(i => i >= 0 && !there(i));
+  if (k !== undefined) armTo(m, k, place);
+}
+
+/**
+ * The index of the lifting arm that carries its first tool of `kind` (a claw, flipper or spinner), or −1: no tool of
+ * that kind, or it doesn't sit on a lifting arm.
+ * @param {import('./read.js').Sheet} s
+ * @param {string} kind
+ */
+export const carrierOf = (s, kind) => (kind === 'claw' ? s.claws[0]?.servo : { flipper: s.flippers, spinner: s.spinners }[kind]?.[0]?.carrier) ?? -1;
 
 /**
  * Get a claw ready on the way in (the opening): its arm down at the height of its body, its claw open – so the first
@@ -396,20 +429,21 @@ export const TACTICS = [
     },
   },
   {
-    id: 'flip', family: 'lift', needs: (mine) => drives(mine) && mine.flippers.some(f => f.servo >= 0),
-    score: ({ c, tool, theirs }) => (tool('flipper')?.live ? (0.9 + 0.3 * ramp(c.dist, 12, 4) + 0.3 * ramp(c.foeEdge, 5, 1.5)) * (shielded(theirs, c) ? FLIP.shielded : 1) : 0),
+    id: 'flip', family: 'lift', needs: (mine) => drives(mine) && mine.lifters.length > 0,
+    score: ({ c, tool, theirs, mine }) => (tool(mine.lifters[0].kind)?.live ? (0.9 + 0.3 * ramp(c.dist, 12, 4) + 0.3 * ramp(c.foeEdge, 5, 1.5)) * (shielded(theirs, c) ? FLIP.shielded : 1) : 0),
     /**
      * Plate down while it comes (a ramp in front of it: the tell) and drive under it; snap the plate up once it is on it
      * and push on behind the plate; again after re-arming. Already against it with the plate up: it pushes behind the
-     * plate (a shield) – it doesn't lower the plate onto it.
+     * plate (a shield) – it doesn't lower the plate onto it. A plate on an arm brings the arm down first; a fork on an arm
+     * is the arm itself: it comes down, drives under, and the arm goes up.
      */
     act(m) {
-      const { me, plan, tick } = m, flipper = m.mine.flippers[0], tool = m.tool('flipper'), j = me.arms[flipper.servo];
+      const { me, plan, tick } = m, lifter = m.mine.lifters[0], tool = m.tool(lifter.kind), j = me.arms[lifter.servo], low = me.arms[lifter.carrier];
       plan.start ??= tick; plan.shots ??= 0;
       const at = ahead(m);
       bring(m, tool, at.x, at.z, 1);
       if (plan.fired !== undefined && tick - plan.fired < FLIP.rearm) {
-        armTo(m, flipper.servo, 0);                              // snapping up, then re-arming
+        armTo(m, lifter.servo, 0);                               // snapping up, then re-arming
         plan.tipped ||= m.foe.up < FLIP.tipped;
         if (m.foe.up < 0.6 || m.foe.edge < 0) m.done = 'ok';
         return;
@@ -417,12 +451,12 @@ export const TACTICS = [
       if (plan.shots >= FLIP.shots || tick - plan.start > FLIP.give) { m.done = plan.tipped ? 'ok' : 'miss'; return; }
       // (once down, the plate stays down until it fires or the other robot is well away: it doesn't flap at the edge of its reach)
       plan.busy = plan.lowered ? m.c.dist < FLIP.lower + FLIP.keep : m.c.dist < FLIP.lower && !me.touch;
-      if (!plan.busy) { plan.lowered = false; armTo(m, flipper.servo, 0); return; }
+      if (!plan.busy) { plan.lowered = false; walkArms(m, [lifter.servo, lifter.carrier], 0); return; }
       if (!plan.lowered) { plan.lowered = true; m.note({ kind: 'tell', what: 'plate' }); }
-      armTo(m, flipper.servo, j.floor);
-      if (j.at >= j.floor * 0.8 && tool.gap < FLIP.on) {
+      walkArms(m, [lifter.carrier, lifter.servo], Infinity);
+      if (j.at >= j.floor * 0.8 && (!low || low.at >= low.floor * 0.8) && tool.gap < FLIP.on) {
         plan.fired = tick; plan.shots++; plan.lowered = false;
-        m.order.arm = 1; m.order.servo = flipper.servo;
+        m.order.arm = 1; m.order.servo = lifter.servo;
         m.note({ kind: 'act', what: 'flip' });
       }
     },
@@ -442,8 +476,31 @@ export const TACTICS = [
       if (plan.away && tick < plan.away) { m.order.forward = -1; m.order.turn = side * 0.6; return; }
       if (plan.passes >= SPIN.passes) { m.done = 'ok'; return; }
       if (tick - plan.start > SPIN.give) { m.done = 'miss'; return; }
+      walkArms(m, [m.mine.spinners[0].carrier], Infinity);         // (a spinner on an arm: the arm down, the bar low)
       const at = ahead(m), dx = at.x - me.x, dz = at.z - me.z, l = Math.hypot(dx, dz) || 1;
       bring(m, tool, at.x - (dz / l) * SPIN.side * side, at.z + (dx / l) * SPIN.side * side, 1);
+    },
+  },
+  {
+    id: 'throw', family: 'hit', needs: mine => drives(mine) && mine.throwers.length > 0,
+    score: ({ c, tool }) => (tool('thrower') ? 0.6 + 0.4 * ramp(c.dist, 12, 6) : 0),
+    /**
+     * Face it and come on; near enough, the spring lets go (the arm swings over its head – a dry throw: there is no ball in
+     * the ring) and winds back; again after a moment. Done after its throws: ok when a tool hit landed.
+     */
+    act(m) {
+      const { me, plan, tick, c, order } = m, at = ahead(m);
+      plan.start ??= tick; plan.shots ??= 0;
+      if (me.hitAt > plan.start) plan.hit = true;
+      if (plan.shot === undefined && (plan.shots >= TOSS.shots || tick - plan.start > TOSS.give)) { m.done = plan.hit ? 'ok' : 'miss'; return; }
+      toward(m, at.x, at.z, 1);                                         // (it shoves on while the arm swings)
+      if (plan.shot === undefined) {
+        if (c.dist < TOSS.near && c.myFace > TOSS.face) { plan.shot = tick; plan.shots++; m.note({ kind: 'act', what: 'throw' }); }
+        return;
+      }
+      plan.busy = true;
+      if (tick - plan.shot < TOSS.swing) order.throw = 1;               // (the button held: the arm swings; let go: it winds back)
+      else if (tick - plan.shot >= TOSS.swing + TOSS.rearm) { plan.shot = undefined; plan.busy = false; }
     },
   },
   {
@@ -538,8 +595,9 @@ export const TACTICS = [
       if (!tool || !p || (plan.going && faces < HUNT.lost) || plan.tries >= HUNT.tries || tick - plan.start > HUNT.give) { m.done = 'miss'; return; }
       plan.busy = true;
       const claw = tool.kind === 'claw' ? m.mine.claws[0] : null, plate = tool.kind === 'flipper' ? m.mine.flippers[0] : null;
-      if (claw?.servo >= 0) { order.servo = claw.servo; order.arm = tool.y < p.y - HUNT.high ? 1 : tool.y > p.y + HUNT.high ? -1 : 0; }
       if (plate?.servo >= 0) armTo(m, plate.servo, 0);
+      const carrier = carrierOf(m.mine, tool.kind);                    // (a tool on a lifting arm is held at the plug's height)
+      if (carrier >= 0) { order.servo = carrier; order.arm = tool.y < p.y - HUNT.high ? 1 : tool.y > p.y + HUNT.high ? -1 : 0; }
       if (claw) order.claw = plan.shut === undefined ? 1 : -1;        // (open on the way: the tell)
       if (tick < (plan.away ?? -1)) { order.forward = -1; order.turn = m.side * 0.5; return; }
       const lined = faces > HUNT.cone;

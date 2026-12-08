@@ -162,7 +162,7 @@ const PHOTO = { rise: 0.6, hop: [0.55, 1.15], arc: 2.6, belt: 1.35, pose: 1.7, f
 // after a round that doesn't end the fight: this many steps later the corner break begins (both robots whole in their
 // corners); the break lasts `end` seconds (a tap skips to the call), his robot's swig of oil starts at `swig`, Hannes's
 // shout comes at `tip`, and "Lota n!" shows for the last `call` seconds before the countdown
-const ROUND = { rest: 90 };
+const ROUND = { rest: 150 };
 const REST = { end: 5, swig: 0.3, tip: 0.8, call: 1.3 };
 // a clinch on show (steps of it, counted by the bout from its second): small sparks every `spark` steps, a groan every `groan`,
 // Hannes calls it at the start – and not again for `gap` steps

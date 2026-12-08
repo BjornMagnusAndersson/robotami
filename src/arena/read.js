@@ -21,7 +21,7 @@ import { toolsOf } from '../sim/grab.js';
 import { balanceOf } from '../workshop/balance.js';
 
 /** What kind of fight tool each tool part is (part id → kind); other parts are no tool. */
-const KIND = { claw: 'claw', gripper: 'claw', flipper: 'flipper', spinner: 'spinner', scoop: 'scoop', 'arm-short': 'arm', 'arm-long': 'arm', 'arm-tentacle': 'arm' };
+const KIND = { claw: 'claw', gripper: 'claw', flipper: 'flipper', spinner: 'spinner', scoop: 'scoop', 'lifter-fork': 'fork', thrower: 'thrower', 'arm-short': 'arm', 'arm-long': 'arm', 'arm-tentacle': 'arm' };
 const CLAW_REACH = 0.7;          // units: the reach of a claw's mouth round its middle (a thing this near it is in its mouth)
 const ARMOUR = 'armour-wedge';   // the part that is armour (Brynja)
 const WEIGHT = 'ballast';        // the part that is a weight (Lóð)
@@ -53,7 +53,13 @@ function placeOn(built, p, pos, link) {
  * - arms: its servo-type joints in the order the arm buttons pick them ({ index, key, n, id (the part), lifts });
  * - claws: per claw or gripper { n, palm, fingers, grip (its middle, in the palm's frame), servo (the index of the arm
  *   that lifts it, −1: none), zone ({ key, at, r }: its mouth) };
- * - flippers: per flipper { n, servo (its arm index), zone (the plate's hit place) }; spinners and scoops: { n, zone };
+ * - flippers: per flipper { n, servo (its plate's arm index), carrier (the index of the lifting arm it sits on, −1: none), zone
+ *   (the plate's hit place) }; spinners: { n, carrier, zone }; scoops: { n, zone }; forks (Lyftigaffall): { n, servo (the lifting arm
+ *   it hangs on, −1: it hangs on the body), zone (the middle of its tines) }; throwers (Kastari): { n, key (its arm's body),
+ *   zone (its cup) };
+ * - lifters: the tools that lift the other robot by moving an arm – every flipper (its plate is the arm) and every fork on a
+ *   lifting arm (that arm lifts): { n, kind ('flipper' | 'fork'), servo (the arm that lifts), carrier (the arm to lower
+ *   first, −1: none), zone };
  * - jets: how many boosters and how much of their push goes forward (−1 … 1 per booster, summed);
  * - horns: how many horns;
  * - tools: part n → kind ('claw', 'flipper', 'spinner', 'scoop', 'arm') for every tool part;
@@ -67,14 +73,17 @@ function placeOn(built, p, pos, link) {
 export function capabilities(built, limbs) {
   const byN = new Map(built.parts.map(p => [p.n, p]));
   const arms = limbs.joints.arm.map((j, index) => ({ index, key: j.key, n: j.n, id: byN.get(j.n)?.def.id, lifts: j.lifts }));
-  /** The index of the lifting arm that carries body `key` (the first – the shoulder – if several do), or −1. */
-  const armOf = key => arms.findIndex(a => a.lifts && hanging(built, a.key).some(b => b.key === key));
+  /** The index of the lifting arm that carries body `key` (the first – the shoulder – if several do; not `but`), or −1. */
+  const armOf = (key, but = '') => arms.findIndex(a => a.lifts && a.key !== but && hanging(built, a.key).some(b => b.key === key));
   /** Where part p's hit zone (its def's hitZone) is on the robot: { key, at, r }. */
   const zone = (p, hz) => ({ ...placeOn(built, p, hz.pos, hz.link), r: hz.r });
   const claws = toolsOf(built, limbs).map(t => ({ ...t, servo: armOf(t.palm), zone: { key: t.palm, at: t.grip.clone(), r: CLAW_REACH } }));
   /** The robot's parts of id `id`. */
   const of = id => built.parts.filter(p => p.def.id === id);
   const tools = new Map(built.parts.filter(p => KIND[p.def.id]).map(p => [p.n, KIND[p.def.id]]));
+  const flippers = of('flipper').map(p => ({ n: p.n, servo: arms.findIndex(a => a.key === `${p.n}:plate`), carrier: armOf(p.group, `${p.n}:plate`), zone: zone(p, p.def.hitZone) }));
+  const forks = of('lifter-fork').map(p => ({ n: p.n, servo: armOf(`${p.n}:hanger`), zone: zone(p, p.def.hitZone) }));
+  const spinners = of('spinner').map(p => ({ n: p.n, carrier: armOf(`${p.n}:rotor`), zone: zone(p, p.def.hitZone) }));
   const forward = new Vector3();
   let jets = 0, push = 0;
   for (const p of built.parts.filter(q => q.def.jet)) {
@@ -88,9 +97,13 @@ export function capabilities(built, limbs) {
   return {
     wheels: built.bodies.filter(b => b.joint?.link.joint === 'motor').length,
     mass, arms, claws,
-    flippers: of('flipper').map(p => ({ n: p.n, servo: arms.findIndex(a => a.key === `${p.n}:plate`), zone: zone(p, p.def.hitZone) })),
-    spinners: of('spinner').map(p => ({ n: p.n, zone: zone(p, p.def.hitZone) })),
-    scoops: of('scoop').map(p => ({ n: p.n, zone: zone(p, p.def.hitZone) })),
+    flippers, forks,
+    lifters: [
+      ...flippers.map(f => ({ ...f, kind: 'flipper' })),
+      ...forks.filter(f => f.servo >= 0).map(f => ({ ...f, kind: 'fork', carrier: -1 })),
+    ],
+    spinners, scoops: of('scoop').map(p => ({ n: p.n, zone: zone(p, p.def.hitZone) })),
+    throwers: of('thrower').map(p => ({ n: p.n, key: `${p.n}:arm`, zone: zone(p, p.def.hitZone) })),
     jets: { count: jets, push },
     horns: built.parts.filter(p => p.def.id === 'horn').length,
     tools, ports,
