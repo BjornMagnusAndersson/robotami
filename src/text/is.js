@@ -307,6 +307,7 @@ export const T = {
     tilt: 'Halla borðinu',                          // CHECK  "tilt the table": the hold button (for screen readers) – held, the table's far edge rises
     notches: ['hak', 'hök'],                        // CHECK  the tilt meter's notches (5° each): 1, 21 … hak / 0, 2, 3 … hök
     pace: 'Hraði',                                  // CHECK  "speed": the drive speed switch (for screen readers)
+    ghost: 'Fyrsta',                                // CHECK  "the first": the tag over the ghost of a lesson's first run, beside the new one
     slow: 'Hægt',                                   // CHECK  "slowly": the switch's snail – the drive buttons go at half speed
     fast: 'Hratt',                                  // CHECK  "fast": the switch's hare – the drive buttons go at full speed
     tower: 'Fallturn',                              // CHECK  "drop tower": its button (once its lesson is done) – a heavy and a light ball, lifted and let go
@@ -944,19 +945,19 @@ export const T = {
     },
     'c1-fair': {
       title: 'Sanngjörn prófun',                     // CHECK  "a fair test"
-      hook: 'Ég prófaði! Þyngdin vann!',              // CHECK  "I tested! the weight won!" (Hannes's own test: the card shows it)
-      ask: 'Hvað réði úrslitum?',                    // CHECK  "what decided it?"
+      hook: 'Sjáðu hvað ég prófa!',                  // CHECK  "look what I test!" (Hannes shows first, the player only watches)
+      ask: 'Hvað réði úrslitum?',                    // CHECK  "what decided it?" (the card shows the two runs he watched, the two things that changed glowing)
       choices: { weight: 'Þyngdin', speed: 'Hraðinn', unsure: 'Veit ekki' }, // CHECK  "the weight" · "the speed" · "don't know"
       steps: {
-        spot: 'Hvað er ólíkt? Ýttu á það!',          // CHECK  "what is different? tap it!" (the card with the two set-ups: two rows differ)
-        first: 'Fyrst létt og hratt. Ýttu á örina!', // CHECK  "first light and fast. tap the arrow!" (the robot drives itself to Hannes's line)
-        heavy: 'Ég setti rafhlöður á! Ýttu á Prófa.', // CHECK  "I put batteries on! tap Prófa." (the same robot with two more battery boxes)
-        second: 'Eins, bara þyngri. Ýttu á örina!',  // CHECK  "the same, only heavier. tap the arrow!"
-        slow: 'Nú bara hægt! Ýttu á snigilinn.',     // CHECK  "now only slow! tap the snail." (the speed switch)
-        third: 'Þungur og hægur. Ýttu á örina!',     // CHECK  "heavy and slow. tap the arrow!"
-        found: 'Tvennt breyttist í einu!',           // CHECK  "two things changed at once!" (after he found both)
-        ghost: 'Draugurinn sýnir þetta kast næst.',  // CHECK  "the ghost shows this run next." (the faint copy beside the next run)
-        same: 'Næstum jafn margar! Hvað réði?',      // CHECK  "almost as many! what decided it?" (the batteries did nothing)
+        lightSlow: 'Fyrst létt og hægt. Horfðu!',    // CHECK  "first light and slow. watch!" (the robot drives itself to Hannes's line)
+        heavyFast: 'Nú þyngra og hraðar. Horfðu!',   // CHECK  "now heavier and faster. watch!" (two battery boxes pop on, the switch goes to the hare)
+        weight: 'Hmm, tvennt breyttist! Prófum þyngdina.', // CHECK  "hmm, two things changed! let's test the weight." (only the speed switch is awake: the snail, as in the first run)
+        heavySlow: 'Þungur og hægur. Ýttu á örina!',  // CHECK  "heavy and slow. tap the arrow!" (the robot drives itself to Hannes's line)
+        off: 'Rafhlöður burt! Ýttu á hérann.',      // CHECK  "batteries off! tap the hare." (the boxes pop off, only the speed switch is awake)
+        lightFast: 'Léttur og hraður. Ýttu á örina!', // CHECK  "light and fast. tap the arrow!"
+        few: 'Bara fáar keilur féllu.',              // CHECK  "only a few pins fell." (after Hannes's first run)
+        won: 'Margar! Þyngdin vann!',                // CHECK  "many! the weight won!" (Hannes, proud, after his second run)
+        little: 'Þyngdin breytti litlu!',            // CHECK  "the weight changed little!" (the heavy robot on the snail)
       },
       done: 'Breyttu bara einu í einu!',             // CHECK  "change just one thing at a time!"
       results: {                                    // what Hannes says instead when the speed turned out to be it

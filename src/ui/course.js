@@ -294,14 +294,15 @@ const ANIMS = {
  * Build the course's screens and wire them up. game: { state, persist() }; bench: the workbench; hannes: the helper;
  * modes: one workshop mode at a time; build, wiring: the build screen and wiring mode (each with open(); the build
  * screen also points at a part and at a free socket: pointAtPart(n), pointAtSocket(n, socket)); here(): where he is ('shop', 'hall' or 'lab'); go(name, whileCovered):
- * go to a place (whileCovered runs behind the wipe); cover(name, fn): the wipe with a name over the screen while fn runs;
+ * go to a place (whileCovered runs behind the wipe); cover(name, fn): the wipe with a name over the screen while fn runs; refit(): the hall's drive is made anew for the
+ * robot now on the workbench, with a pop where parts came or went;
  * hallSpot(name, out): the screen spot of a thing in the test hall ('finish', 'flag', 'ring', 'tape', 'pins', 'crate') written into out, or null.
  * Returns { active, hall(), lab(), kit(), won(), wonToday(), measuring(), explain() } (see each).
  * @param {{ game: Game, bench: Bench, hannes: any, modes: Modes, build: { open(): void, pointAtPart(n: number): any, pointAtSocket(n: number, socket: string): any },
  *   wiring: { open(): void }, here: () => string, go: (name: string, whileCovered?: () => void) => Promise<void>,
- *   cover: (name: string, fn: () => void) => Promise<void>, hallSpot: (name: string, out: { x: number, y: number }) => ({ x: number, y: number } | null) }} options
+ *   cover: (name: string, fn: () => void) => Promise<void>, refit: () => Promise<void>, hallSpot: (name: string, out: { x: number, y: number }) => ({ x: number, y: number } | null) }} options
  */
-export function createCourse({ game, bench, hannes, modes, build, wiring, here, go, cover, hallSpot }) {
+export function createCourse({ game, bench, hannes, modes, build, wiring, here, go, cover, refit, hallSpot }) {
   /** His progress in the save (read each time: an imported backup replaces the state). */
   const learning = () => game.state.learning;
   const openButton = Object.assign(document.createElement('button'), { id: 'courseOpen', innerHTML: label('course', W.map) });
@@ -309,9 +310,8 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
   const map = Object.assign(document.createElement('section'), { id: 'course', className: 'panel', hidden: true });
   const bar = Object.assign(document.createElement('div'), { id: 'lessonBar', hidden: true });
   const guessCard = Object.assign(document.createElement('section'), { id: 'lessonGuess', className: 'panel', hidden: true });
-  const setsCard = Object.assign(document.createElement('section'), { id: 'lessonSets', className: 'panel', hidden: true });
   const whyCard = Object.assign(document.createElement('section'), { id: 'lessonWhy', className: 'panel', hidden: true });
-  document.getElementById('gear').before(openButton, map, bar, guessCard, setsCard, whyCard);
+  document.getElementById('gear').before(openButton, map, bar, guessCard, whyCard);
   const notebook = createNotebook({ game });
 
   let picked = '';                         // the station chosen on the map
@@ -512,10 +512,10 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
       if (!still()) return;
       await reach(step.place);
       if (!still()) return;
+      if (step.robot && step.place === 'hall') await refit();   // (his ready robot for this step is put on right there in the hall)
+      if (!still()) return;
       if (toRead && leaving) await reading(toRead.key, back);
       if (!still()) return;
-      setsCard.hidden = !(step.card && phase === 'step');
-      if (step.card && phase === 'step') showSets(lesson);
       if (phase === 'guess') showGuess(lesson); else lesson.tellStep();
     });
   }
@@ -543,7 +543,7 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
     told = null;
     skip?.();
     clearTimeout(whyTimer);
-    bar.hidden = guessCard.hidden = setsCard.hidden = whyCard.hidden = true;
+    bar.hidden = guessCard.hidden = whyCard.hidden = true;
     hannes.hide();
     /** Behind the wipe: the lesson's screen closes, the lesson ends. */
     const back = () => { modes.close(); session.stop(); delete document.body.dataset.lesson; };
@@ -573,29 +573,11 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
     const { predict } = lesson.record, text = name => lineOf(lesson.key(name));
     /** A choice's words: its own – or, a flag's distance, that many squares ('5 reitir': the lesson's [one, many] pair). */
     const words = c => (predict.flag ? byCount(W[lesson.record.id].squares, +c.slice(1)).replace('{n}', c.slice(1)) : text(`choices.${c}`));
-    guessCard.innerHTML = `<h2>${W.guess}</h2>${predict.test ? setupsSvg(predict.test) : ''}<p>${text('ask')}</p><div class="l-choices">${lesson.choices.map(c =>
+    guessCard.innerHTML = `<h2>${W.guess}</h2>${predict.test ? setupsSvg(predict.test, ['weight', 'speed']) : ''}<p>${text('ask')}</p><div class="l-choices">${lesson.choices.map(c =>
       `<button data-choice="${c}">${pictureSvg(choicePicture(predict, c))}<span>${words(c)}</span></button>`).join('')}</div>`;
     guessCard.classList.toggle('low', !!predict.flag || !!lesson.record.stage.seesaw);   // (the flag and the floor's squares – the seesaw and its crates – stay in sight above it)
     guessCard.hidden = false;
   }
-
-  /**
-   * The set-ups card (a step's `card`): Hannes's test as two columns – every row of it a button. A row that differs lights
-   * up on both sides when he taps it; one that is the same only shows its "=" (the open step's check hears the taps).
-   * @param {Lesson} lesson
-   */
-  function showSets(lesson) {
-    setsCard.innerHTML = setupsSvg(lesson.record.predict.test, { tappable: true });
-    setsCard.hidden = false;
-  }
-
-  setsCard.addEventListener('click', e => {
-    const row = /** @type {HTMLElement} */ (e.target).closest('[data-row]'), lesson = session.lesson;
-    const kind = row && lesson ? lesson.tap(/** @type {HTMLElement} */ (row).dataset.row) : '';
-    if (!kind) return;
-    play(kind === 'differs' ? 'success' : 'blip');
-    row.classList.add(kind === 'differs' ? 'on' : 'same');
-  });
 
   // a tap on a choice is his guess: the step opens
   guessCard.addEventListener('click', e => {

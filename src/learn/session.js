@@ -184,7 +184,10 @@ export function createSession({ game, bench, say, onStep = () => {}, onDone = ()
       const pick = createRng(`${id}:${game.state.learning.lessons[id]?.t ?? 0}:${++visits}`).next();
       return {
         id, get toys() { return played.toys; }, tools, start, share, seesaw, finish: finish && { seconds: finish, pick }, line, rival, flag: played.flag,
-        ghost: !!played.record.stage.ghost,   // the hall keeps each run as a faint ghost beside the next (the stage's `ghost`)
+        ghost: !!played.record.stage.ghost,   // the hall keeps each run as a faint ghost beside the next (the stage's `ghost`) – or, 'first', the first run beside every later one
+        ghostFirst: played.record.stage.ghost === 'first',
+        /** What Hannes does with the hall for the open step (the lesson's hand: it sets the hall up, lets the robot drive), or null. */
+        get hand() { return played.hand; },
         /** Where Hannes lets the robot go by himself (the open step's `x` or `z` line, when it asks for him to): the arrows count no more past it. */
         get letGo() { const d = played.step?.done; return d?.auto ? { axis: /** @type {'fx' | 'fz'} */ (d.z === undefined ? 'fx' : 'fz'), at: d.z ?? d.x } : null; },
         get program() { return played.record.steps.slice(0, played.index + 1).findLast(s => s.row)?.row ?? null; },
