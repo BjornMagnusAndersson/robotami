@@ -84,9 +84,9 @@ test('no robot sinks into the ring: no piece under the canvas, none pressed deep
 });
 
 test('a round on points is judged by what he saw; its deciding moment is the winner\'s best moment, a ring-out\'s the push over the edge', async () => {
-  // starter vs Flippi, fight seed 50: its first round goes the whole 30 s (the smoke's fight too)
+  // starter vs Flippi, fight seed 17: its first round goes the whole 30 s (the smoke's fight too)
   const judged = pair('starter', 'flippi');
-  const bout = await createBout({ physics, ...judged, seed: roundSeed(50, 1) });
+  const bout = await createBout({ physics, ...judged, seed: roundSeed(17, 1) });
   while (!bout.result) bout.step();
   const r = bout.result;
   assert.equal(r.how, 'points', 'the round went the whole time');

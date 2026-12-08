@@ -37,6 +37,8 @@ function built(name) {
   return { built: buildRobot(r.data, () => {}), style: r.style };
 }
 
+const FLIPS_N = 32;     // bouts against Flippi on a Hleðslupakki for each build (how often it is flipped)
+
 /** Robot `name`'s fight sheet (no arms needed for what is read here). */
 const sheetOf = name => capabilities(built(name).built, { joints: { arm: [], claw: [] } });
 
@@ -60,18 +62,18 @@ test('counters work: Brynja, Lóð or both keep his robot on its wheels against 
   // (what wins the bouts is pinned in fight-tune.test.mjs over more bouts: here a Lóð, alone or with Brynja, beats plain)
   const heavy = countered.filter(r => r.name.includes('lod'));
   assert.ok(heavy.reduce((sum, r) => sum + r.wins, 0) > heavy.length * plain.wins, 'with a Lóð the starter wins more often than plain');
-  // a Flippi on a Hleðslupakki really flips: the plain starter goes over, with Lóð low it stays on its wheels
+  // a Flippi on a Hleðslupakki really flips: the plain starter goes over, with Lóð low it goes over less often
   const strong = built('flippi@power-pack'), flips = {};
   for (const name of ['starter', 'starter+lod']) {
     const mine = built(name);
     flips[name] = 0;
-    for (let seed = 0; seed < 8; seed++) {
+    for (let seed = 0; seed < FLIPS_N; seed++) {             // (32 bouts since 8 Dec: rougher bouts made 8 too few to tell – 17 against 14)
       const { bout } = await runBout([mine.built, strong.built], [mine.style, 'careful'], seed);
       flips[name] += bout.log.filter(e => e.robot === 0 && e.kind === 'fx' && e.fx === 'flipped' && e.on).length;
       bout.dispose();
     }
   }
-  console.log(`  against Flippi on a Hleðslupakki, flipped in 8 bouts: ${JSON.stringify(flips)}`);
+  console.log(`  against Flippi on a Hleðslupakki, flipped in ${FLIPS_N} bouts: ${JSON.stringify(flips)}`);
   assert.ok(flips.starter >= 1, 'the plain starter gets flipped');
   assert.ok(flips['starter+lod'] < flips.starter, 'heavy and low: flipped less');
 });
