@@ -3008,6 +3008,7 @@ try {
   await page.click('#test');
   ok(await leads(fair.steps.second) && await page.waitForFunction(() => document.body.hasAttribute('data-ghost'), null, { timeout: 15000 }).then(() => true, () => false),
     'back in the hall the first run stands there as a ghost, and Hannes leads the second run');
+  await settled(page, 'hall');                                    // (the wipe still covers the arrow just after Hannes speaks)
   await hold(page, 'up', 400);
   ok(await leads(fair.steps.same) && await page.evaluate(() => document.body.hasAttribute('data-ghost')),
     `the heavy robot knocked about as many as the first run: "${fair.steps.same}" – the ghost was beside it`);
