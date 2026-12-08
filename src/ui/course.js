@@ -24,7 +24,7 @@
      screen, Víra or the test hall behind the wipe when it happens
      somewhere else. When Hannes has just said something to read (the
      hook, what happened) it stays up long enough for a slow reader
-     (by its words, at least READ.least) before the step's line, a ring
+     (by its words, src/learn/reading.js) before the step's line, a ring
      filling on his chip meanwhile – a tap on the chip or on Hannes
      means "read it" and goes on at once. A tap on
      Hannes during a step says the step again – after the line to
@@ -64,6 +64,7 @@ import { play } from '../core/sound.js';
 import { dayOf } from '../core/learn.js';
 import { CHAPTERS, LESSONS, rewardAfter, nextLesson } from '../learn/course.js';
 import { createSession } from '../learn/session.js';
+import { powerBoxes } from '../learn/stage.js';
 import { allow } from '../learn/allow.js';
 import { isDone } from '../learn/progress.js';
 import { choicePicture, pictureSvg, setupsSvg } from './guesses.js';
@@ -71,13 +72,9 @@ import { createNotebook, pageHtml } from './notebook.js';
 import { pointAt } from './hannes.js';
 import { lull } from './asleep.js';
 import { byCount } from '../text/count.js';
+import { readMs } from '../learn/reading.js';
 
 const W = T.lessons;
-// A line Hannes has just said (the hook, what happened) holds the lesson this long before the step's line: a word a second
-// (a 2nd-grader reads aloud about 60–100 words a minute, Hasbrouck & Tindal 2017; Icelandic words are long, silent
-// reading is quicker), at least `least` – a ring on his chip shows the wait and a tap on the chip goes on at once. After
-// a miss, which he saw happen and is already on his way from, just `least`.
-const READ = { least: 2000, word: 1000 };
 const DONE_MS = 1400;                    // the done moment (the sound, Hannes's happy line) plays this long before the Hvers vegna card opens
 
 /** A button's inside: an icon and a word. */
@@ -294,14 +291,15 @@ const ANIMS = {
  * Build the course's screens and wire them up. game: { state, persist() }; bench: the workbench; hannes: the helper;
  * modes: one workshop mode at a time; build, wiring: the build screen and wiring mode (each with open(); the build
  * screen also points at a part and at a free socket: pointAtPart(n), pointAtSocket(n, socket)); here(): where he is ('shop', 'hall' or 'lab'); go(name, whileCovered):
- * go to a place (whileCovered runs behind the wipe); cover(name, fn): the wipe with a name over the screen while fn runs;
+ * go to a place (whileCovered runs behind the wipe); cover(name, fn): the wipe with a name over the screen while fn runs; refit(): the hall's drive is made anew for the
+ * robot now on the workbench, with a pop where parts came or went;
  * hallSpot(name, out): the screen spot of a thing in the test hall ('finish', 'flag', 'ring', 'tape', 'pins', 'crate') written into out, or null.
  * Returns { active, hall(), lab(), kit(), won(), wonToday(), measuring(), explain() } (see each).
  * @param {{ game: Game, bench: Bench, hannes: any, modes: Modes, build: { open(): void, pointAtPart(n: number): any, pointAtSocket(n: number, socket: string): any },
  *   wiring: { open(): void }, here: () => string, go: (name: string, whileCovered?: () => void) => Promise<void>,
- *   cover: (name: string, fn: () => void) => Promise<void>, hallSpot: (name: string, out: { x: number, y: number }) => ({ x: number, y: number } | null) }} options
+ *   cover: (name: string, fn: () => void) => Promise<void>, refit: () => Promise<void>, hallSpot: (name: string, out: { x: number, y: number }) => ({ x: number, y: number } | null) }} options
  */
-export function createCourse({ game, bench, hannes, modes, build, wiring, here, go, cover, hallSpot }) {
+export function createCourse({ game, bench, hannes, modes, build, wiring, here, go, cover, refit, hallSpot }) {
   /** His progress in the save (read each time: an imported backup replaces the state). */
   const learning = () => game.state.learning;
   const openButton = Object.assign(document.createElement('button'), { id: 'courseOpen', innerHTML: label('course', W.map) });
@@ -309,9 +307,8 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
   const map = Object.assign(document.createElement('section'), { id: 'course', className: 'panel', hidden: true });
   const bar = Object.assign(document.createElement('div'), { id: 'lessonBar', hidden: true });
   const guessCard = Object.assign(document.createElement('section'), { id: 'lessonGuess', className: 'panel', hidden: true });
-  const setsCard = Object.assign(document.createElement('section'), { id: 'lessonSets', className: 'panel', hidden: true });
   const whyCard = Object.assign(document.createElement('section'), { id: 'lessonWhy', className: 'panel', hidden: true });
-  document.getElementById('gear').before(openButton, map, bar, guessCard, setsCard, whyCard);
+  document.getElementById('gear').before(openButton, map, bar, guessCard, whyCard);
   const notebook = createNotebook({ game });
 
   let picked = '';                         // the station chosen on the map
@@ -350,15 +347,12 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
     hannes.say(level, key, { ...options, loud: true, ...(level !== 'success' && { seconds: 0 }), ...(point !== undefined && { target: where(point) }) });
   }
 
-  /** How long line `key` stays up for a slow reader: READ.word a word, at least READ.least (ms) – after a miss just READ.least. @param {string} key @param {boolean} missed */
-  const readMs = (key, missed) => (missed ? READ.least :Math.max(READ.least, lineOf(key).split(/\s+/).filter(w => /\p{L}/u.test(w)).length * READ.word));
-
   /** Wait while he reads line `key` (readMs; a ring on Hannes's chip counts it down) – or until he taps Hannes or his chip (skip). @param {string} key @param {boolean} [missed] @returns {Promise<void>} */
   function reading(key, missed = false) {
     return new Promise(done => {
       /** The wait is over: the ring goes, on. */
       const end = () => { clearTimeout(timer); if (skip === end) { skip = null; hannes.wait(0); } done(); };
-      const ms = readMs(key, missed), timer = window.setTimeout(end, ms);
+      const ms = readMs(lineOf(key), missed), timer = window.setTimeout(end, ms);
       skip = end;
       hannes.wait(ms, end);
     });
@@ -497,12 +491,14 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
    * card or says the step's line. When the step is somewhere else he goes there at once and reads there (a wait where
    * he stands would be dead time with his buttons asleep; there the next screen shows what the line is about – the
    * unwired port blinking in Víra), after a try that fell short (`back`) for only as long as the floor: he saw it happen.
+   * A guess card needs no wait: the line stays on his chip beside it, and the card is the next thing to read (a ring
+   * counting down before a card that is already the next thing is a wait for no reason).
    * @param {Lesson} lesson
    * @param {boolean} read
    * @param {boolean} back
    */
   function stepped(lesson, read, back) {
-    const step = lesson.step, phase = lesson.phase, toRead = read ? told : null;
+    const step = lesson.step, phase = lesson.phase, toRead = read && phase !== 'guess' ? told : null;
     if (!read) told = null;                // (a step that opened without one: nothing to say again before its line)
     /** Still the same lesson, step and phase (he may have stopped, or the step be done already). */
     const still = () => !ending && session.lesson === lesson && lesson.step === step && lesson.phase === phase;
@@ -512,10 +508,10 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
       if (!still()) return;
       await reach(step.place);
       if (!still()) return;
+      if (step.robot && step.place === 'hall') await refit();   // (his ready robot for this step is put on right there in the hall)
+      if (!still()) return;
       if (toRead && leaving) await reading(toRead.key, back);
       if (!still()) return;
-      setsCard.hidden = !(step.card && phase === 'step');
-      if (step.card && phase === 'step') showSets(lesson);
       if (phase === 'guess') showGuess(lesson); else lesson.tellStep();
     });
   }
@@ -543,7 +539,7 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
     told = null;
     skip?.();
     clearTimeout(whyTimer);
-    bar.hidden = guessCard.hidden = setsCard.hidden = whyCard.hidden = true;
+    bar.hidden = guessCard.hidden = whyCard.hidden = true;
     hannes.hide();
     /** Behind the wipe: the lesson's screen closes, the lesson ends. */
     const back = () => { modes.close(); session.stop(); delete document.body.dataset.lesson; };
@@ -565,6 +561,9 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
     end();
   });
 
+  /** A run of a lesson with the battery boxes its robot really had (what the cards draw as its weight). @template {{ robot: string }} T @param {T} run */
+  const boxed = run => ({ ...run, batteries: powerBoxes(run.robot) });
+
   /**
    * The guess: the card – the question and a big picture button per choice (its band's words and pictures).
    * @param {Lesson} lesson
@@ -573,29 +572,11 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
     const { predict } = lesson.record, text = name => lineOf(lesson.key(name));
     /** A choice's words: its own – or, a flag's distance, that many squares ('5 reitir': the lesson's [one, many] pair). */
     const words = c => (predict.flag ? byCount(W[lesson.record.id].squares, +c.slice(1)).replace('{n}', c.slice(1)) : text(`choices.${c}`));
-    guessCard.innerHTML = `<h2>${W.guess}</h2>${predict.test ? setupsSvg(predict.test) : ''}<p>${text('ask')}</p><div class="l-choices">${lesson.choices.map(c =>
+    guessCard.innerHTML = `<h2>${W.guess}</h2>${lesson.runs.length >= 2 ? setupsSvg(lesson.runs.slice(0, 2).map(boxed), ['weight', 'speed']) : ''}<p>${text('ask')}</p><div class="l-choices">${lesson.choices.map(c =>
       `<button data-choice="${c}">${pictureSvg(choicePicture(predict, c))}<span>${words(c)}</span></button>`).join('')}</div>`;
     guessCard.classList.toggle('low', !!predict.flag || !!lesson.record.stage.seesaw);   // (the flag and the floor's squares – the seesaw and its crates – stay in sight above it)
     guessCard.hidden = false;
   }
-
-  /**
-   * The set-ups card (a step's `card`): Hannes's test as two columns – every row of it a button. A row that differs lights
-   * up on both sides when he taps it; one that is the same only shows its "=" (the open step's check hears the taps).
-   * @param {Lesson} lesson
-   */
-  function showSets(lesson) {
-    setsCard.innerHTML = setupsSvg(lesson.record.predict.test, { tappable: true });
-    setsCard.hidden = false;
-  }
-
-  setsCard.addEventListener('click', e => {
-    const row = /** @type {HTMLElement} */ (e.target).closest('[data-row]'), lesson = session.lesson;
-    const kind = row && lesson ? lesson.tap(/** @type {HTMLElement} */ (row).dataset.row) : '';
-    if (!kind) return;
-    play(kind === 'differs' ? 'success' : 'blip');
-    row.classList.add(kind === 'differs' ? 'on' : 'same');
-  });
 
   // a tap on a choice is his guess: the step opens
   guessCard.addEventListener('click', e => {
@@ -614,7 +595,7 @@ export function createCourse({ game, bench, hannes, modes, build, wiring, here, 
    * @param {Lesson | null} played
    */
   function showWhy(l, played) {
-    const w = W[l.id], anim = played?.record.why.anim ?? l.why.anim, why = [0, 1].map(i => (played ? lineOf(played.key(`why.${i}`)) : w.why[i])), page = played?.guess ? pageHtml({ l: l.id, d: '', g: played.guess, r: played.result }, played.tally) : '';
+    const w = W[l.id], anim = played?.record.why.anim ?? l.why.anim, why = [0, 1].map(i => (played ? lineOf(played.key(`why.${i}`)) : w.why[i])), page = played?.guess ? pageHtml({ l: l.id, d: '', g: played.guess, r: played.result }, played.tally, played.runs.filter(r => r.tally).map(boxed)) : '';
     whyCard.innerHTML = `<svg class="l-anim w-${anim}" viewBox="0 0 200 120" aria-hidden="true">${ANIMS[anim]}</svg>
       <div class="l-why"><h2>${W.why}</h2><p>${why[0]}</p><p>${why[1]}</p>${page}
       <p class="l-word"><small>${W.word}</small><b>${w.word}</b></p></div>

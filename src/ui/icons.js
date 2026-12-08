@@ -193,6 +193,8 @@ export const ICONS = {
   book: '<path d="M24 12C18 7 10 7 4 9v29c6-2 14-2 20 3 6-5 14-5 20-3V9c-6-2-14-2-20 3ZM24 12v29"/><path class="thick" d="M9 17q5-1.5 10 0M29 17q5-1.5 10 0"/>',
   pencil2: '<path d="M33 6l9 9-23 23-11 2 2-11Z"/><path class="f" d="M8 40l2-10 8 8Z"/>',
   eye: '<path d="M3 24Q24 4 45 24Q24 44 3 24Z"/><circle class="f" cx="24" cy="24" r="7"/>',
+  // a ghost: a sheet with a wavy hem and two eyes (the faint copy of a run before, in the test hall)
+  ghost: '<path d="M9 43V22a15 15 0 0 1 30 0v21l-5-4.5-5 4.5-5-4.5-5 4.5-5-4.5Z"/><circle class="f" cx="19" cy="22" r="2.8"/><circle class="f" cx="29" cy="22" r="2.8"/>',
   // a tape measure: its round case and the tape pulled out, with ticks; a stopwatch: a round face, a hand, a button
   tape: '<rect x="4" y="12" width="26" height="26" rx="7"/><circle cx="17" cy="25" r="5.5"/><circle class="f" cx="17" cy="25" r="1.6"/><path d="M30 33h14v5H30"/><path d="M35 33v2.5M40 33v2.5"/><path d="M14 12v-3h8v3"/>',
   clock: '<circle cx="24" cy="27" r="16"/><path class="thick" d="M24 27V17M24 27l7 5"/><path class="thick" d="M20 6h8M24 6v5"/>',

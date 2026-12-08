@@ -46,6 +46,7 @@ export function createSwig({ ring, robot, lights, calm }) {
   const { built, character } = robot;
   const box = new Box3(), at = new Vector3(), offset = new Vector3(), side = new Vector3(), pour = new Vector3(), down = new Vector3(), ray = new Raycaster();
   let anchor = built.bodies[0].node;                     // what the can pours onto (its head, or its main body)
+  let eyes = anchor;                                     // what the camera looks at: its highest eyes, or its main body
   // its move, seconds into the swig (−1: none playing), how gold its lights are (0–1), what has happened, the can's way
   let move = MOVES[robot.who.swig], t = -1, glow = 0, done = new Set(), yaw = 0;
   let poured = -Infinity;                                // the move's second the last drops fell at
@@ -82,6 +83,7 @@ export function createSwig({ ring, robot, lights, calm }) {
       if (h > y) { head = o; y = h; }
     });
     offset.set(0, 0, 0);
+    eyes = head ?? built.bodies[0].node;
     if (head) {
       const part = partOf(head), on = topAt(part.getWorldPosition(at));
       if (on && partOf(on.object) !== part && on.point.y > at.y) {     // (a wheel on its head: onto the wheel)
@@ -115,6 +117,15 @@ export function createSwig({ ring, robot, lights, calm }) {
     where(out) {
       aim();
       return out.copy(spout());
+    },
+    /**
+     * Where its face is (into `out`): its highest eyes, or the middle of its main body when it has none; the camera
+     * looks between this and the can's spout (see where).
+     * @param {Vector3} out
+     */
+    face(out) {
+      aim();
+      return eyes.getWorldPosition(out);
     },
     /**
      * Start the swig, with the camera at `eye`: the can swings in beside his robot's head, its spout towards it as seen

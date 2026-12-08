@@ -47,19 +47,21 @@
                           way: too light to show it)
    A lesson's visit to the hall starts on the hare (the speed switch:
    a ball pushed on the snail may not reach the pins).
-     7 Sanngjörn prófun   Hannes's "test": his light robot on the snail
-                          against the heavy one on the hare – the heavy,
-                          fast one knocked more: "the weight won!". The
-                          card asks what made the difference, then he
-                          taps the two things that changed. Then he runs
-                          the fair pairs himself, one change at a time –
-                          Hannes's robot drives itself to his line (one
-                          tap on the arrow, no steering: the same every
-                          time): light on the hare; the same with two more
-                          battery boxes (the game puts them on: Prófa); the
-                          heavy one on the snail. Each run stays as a faint
-                          ghost beside the next. The batteries change next to
-                          nothing; the speed changes it all: it was the speed.
+     7 Sanngjörn prófun   Show first, ask after (he only watches at the
+                          start): Hannes's light robot drives itself at the
+                          pins on the snail – few fall – then two battery
+                          boxes pop on right there in the hall and it drives
+                          again on the hare – many fall: "the weight won!".
+                          Now the card (the two set-ups, what changed
+                          glowing): what decided it? Hannes: "two things
+                          changed!" – so only one, the weight: he taps the
+                          snail and the heavy robot drives itself to his line
+                          (one tap on the arrow, no steering: the same every
+                          time) – few fall, the weight changed little. The
+                          boxes pop off, he taps the hare: many – it was the
+                          speed, and Hannes was wrong. The first run stays as
+                          a faint ghost, tagged "Fyrsta", beside every later
+                          one.
    Lesson ids are saved: never rename.
    --------------------------------------------------------------- */
 
@@ -107,18 +109,28 @@ const HEAVY = /** @type {LessonToy} */ ({ kind: 'heavyBall', at: 'front', ahead:
 const pushed = (turn, hold) => [...(turn ? [['drive', 0, Math.sign(turn), Math.abs(turn)]] : []), ['drive', 1, 0, hold], ['drive', 0, 0, 10]];
 
 // Sanngjörn prófun: the line Hannes's robot lets go at (z of its front: the head pin stands at −3, so on the hare it rolls on
-// into the pins and on the snail it stops with only the first ones touched), and the pins Hannes's own test knocked: light
-// on the snail, heavy on the hare (tools/test/lessons.test.mjs plays both)
+// into the pins and on the snail it stops with only the first ones touched: tools/test/lessons.test.mjs plays all four pairs)
 const FAIR_LINE = -2;
-const HANNES_TEST = [2, 9];
+const LET_GO = { check: 'pinsDown', min: 1, auto: true, z: FAIR_LINE };   // a run to Hannes's line: the robot drives itself there, then the pins settle
 
 /**
- * One of Hannes's runs (Sanngjörn prófun): he taps the arrow once and the robot drives itself to the line and lets go – the
- * pins it knocks are kept (tally). A run that knocked none (it never reached them) isn't one: he starts again.
+ * One of Hannes's runs (Sanngjörn prófun): Hannes lets the robot drive to his line himself (on the snail or the hare) while
+ * the player watches – nothing is awake. With a tally, the pins it knocks are kept.
  * @param {string} say
+ * @param {boolean} slow
+ * @param {Partial<LessonStep>} [more]
  * @returns {LessonStep}
  */
-const fairRun = say => ({ say, tally: true, place: 'hall', allow: DRIVE, point: '[data-hold=up]', icon: 'up', done: { check: 'pinsDown', min: 1, auto: true, z: FAIR_LINE }, spoilt: 'none' });
+const watched = (say, slow, more = {}) => ({ say, runs: { slow }, place: 'hall', allow: {}, point: 'hall:pins', icon: slow ? 'slow' : 'fast', done: LET_GO, ...more });
+
+/**
+ * One of the player's runs (Sanngjörn prófun): the hall sets itself up fresh, he taps the arrow once and the robot drives itself
+ * to the line and lets go – the pins it knocks are kept (tally). A run that knocked none (it never reached them) isn't one.
+ * @param {string} say
+ * @param {Partial<LessonStep>} [more]
+ * @returns {LessonStep}
+ */
+const fairRun = (say, more = {}) => ({ say, fresh: true, tally: true, place: 'hall', allow: DRIVE, point: '[data-hold=up]', icon: 'up', done: LET_GO, spoilt: 'none', ...more });
 
 /** Between two rolls: he presses "start again" (the robot back on the pad, the pins up again). @type {LessonStep} */
 const AGAIN = { say: 'again', place: 'hall', allow: { buttons: ['reset'] }, point: '#reset', icon: 'reset', done: { check: 'restarted' } };
@@ -203,21 +215,22 @@ export const KEILUHOLLIN = [
     solve: [['pace', 'slow'], ...pushed(0.05, 0.75), ['reset'], ['pace', 'fast'], ...pushed(0.05, 0.75)],
   },
   {
-    id: 'c1-fair', chapter: 'keiluhollin', tracks: ['P', 'M'], kind: 'teach', band: 1, areas: [], minutes: 6, idea: 'fairTest', icon: 'scale',
-    // Hannes's robot, light then with two more battery boxes, drives itself at the pins to his line (no steering: a fair test
-    // is the same every time); each run stays as a faint ghost beside the next so the two are compared by eye
-    stage: { robot: 'example:hannes', start: 'lane', ghost: true },
-    predict: { choose: ['weight', 'speed', 'unsure'], answer: 'speed', result: 'answer', test: HANNES_TEST },
+    id: 'c1-fair', chapter: 'keiluhollin', tracks: ['P', 'M'], kind: 'teach', band: 1, areas: [], minutes: 4, idea: 'fairTest', icon: 'scale',
+    // Hannes shows first: his robot drives itself to his line on the snail, then with two battery boxes popped on (in the hall
+    // itself) on the hare; the question comes after. Then the player's own two runs change one thing each (no steering: a fair
+    // test is the same every time). The first run stays as a faint ghost beside all the others, so they are compared by eye.
+    stage: { robot: 'example:hannes', start: 'lane', ghost: 'first' },
+    predict: { choose: ['weight', 'speed', 'unsure'], answer: 'speed', result: 'answer' },
     steps: [
-      { say: 'spot', guess: true, card: 'spot', place: 'hall', allow: {}, icon: 'scale', done: { check: 'spotted', rows: ['weight', 'speed'] }, after: 'found' },
-      { ...fairRun('first'), after: 'ghost' },
-      { say: 'heavy', robot: 'example:hannesHeavy', place: 'build', allow: { buttons: ['test'] }, point: '#test', icon: 'battery', done: { check: 'visited' } },
-      { ...fairRun('second'), after: 'same' },
-      { ...AGAIN, say: 'again' },
-      { ...pace(true), say: 'slow' },
-      fairRun('third'),
+      watched('lightSlow', true, { tally: true, mark: { slow: true }, after: 'few' }),   // (a marked run goes on the cards with its pins, speed and robot: the guess card shows the first two)
+      watched('heavyFast', false, { robot: 'example:hannesHeavy', mark: { slow: false }, after: 'won' }),
+      { ...pace(true), say: 'weight', guess: true, fresh: true },
+      fairRun('heavySlow', { mark: { slow: true }, after: 'little' }),
+      { ...pace(false), say: 'off', robot: 'example:hannes' },
+      fairRun('lightFast', { mark: { slow: false } }),
     ],
     why: { anim: 'fair' },
-    solve: [['spot', 'robot'], ['spot', 'weight'], ['spot', 'speed'], ['drive', 1, 0, 0.2], ['drive', 0, 0, 8], ['hall'], ['drive', 1, 0, 0.2], ['drive', 0, 0, 8], ['reset'], ['pace', 'slow'], ['drive', 1, 0, 0.2], ['drive', 0, 0, 8]],
+    // (Hannes's two runs go by themselves: the drives are waiting)
+    solve: [['drive', 0, 0, 12], ['drive', 0, 0, 12], ['pace', 'slow'], ['drive', 1, 0, 0.2], ['drive', 0, 0, 8], ['pace', 'fast'], ['drive', 1, 0, 0.2], ['drive', 0, 0, 8]],
   },
 ];

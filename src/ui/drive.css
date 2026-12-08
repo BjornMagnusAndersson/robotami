@@ -278,6 +278,15 @@ body[data-place=shop] #test { display: flex; animation: rise-in .5s ease both; }
 #drive .plug.out { border: 3px solid var(--cyan); box-shadow: 0 0 16px rgba(63, 216, 255, .6), inset 0 0 12px rgba(63, 216, 255, .4); animation: plug-call 1.4s ease-in-out infinite; }
 @keyframes plug-call { 50% { border-color: var(--cyan-hi); box-shadow: 0 0 28px rgba(63, 216, 255, .9), inset 0 0 18px rgba(63, 216, 255, .6); } }
 
+/* the tag over the ghost of the first run (Sanngjörn prófun): a small hologram chip with the ghost's picture, hung at a screen point */
+#drive .ghost-tag {
+  position: absolute; left: 0; top: 0; margin: -54px 0 0 -52px; display: flex; align-items: center; gap: 6px; padding: 4px 12px 4px 8px;
+  border: 2px solid var(--cyan); border-radius: 18px; background: rgba(8, 24, 40, .72); color: var(--cyan-hi); font: 700 24px/1 var(--title); letter-spacing: .04em;
+  box-shadow: 0 0 14px rgba(63, 216, 255, .5); pointer-events: none;
+}
+#drive .ghost-tag[hidden] { display: none; }
+#drive .ghost-tag .icon { width: 30px; height: 30px; }
+
 /* the toolbox button: an iPad's toolbox and a phone's "more" (placed by hall-hud.css and phone.css); cyan, gold while
    something from it is out. A robot that dances takes it away: the dance button, now "stop", stands in its place */
 #toolbox {

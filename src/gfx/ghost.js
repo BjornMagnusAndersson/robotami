@@ -16,6 +16,7 @@ import { blend } from '../sim/poses.js';
 import { ghostly } from './holo.js';
 
 const GAP = 1.6;           // units of floor between the robot and its ghost (most of a square)
+const TAG = 10;            // units over the ghost's body origin (the floor under it) where its tag hangs: clear over the tallest robot of Hannes's
 
 let shellMaterial = null;  // the ghost's depth-only material (made the first time it is asked for)
 
@@ -101,6 +102,13 @@ export function createGhostDraw(scene, report, beside) {
       if (!built) return;
       const dx = side * Math.cos(yaw), dz = -side * Math.sin(yaw);
       built.bodies.forEach((b, i) => blend(before, after, i, b.node, alpha, dx, dz));
+    },
+
+    /** The spot over the ghost where its tag hangs, written into out (a Vector3) – or null without a ghost. @param {import('three/webgpu').Vector3} out */
+    over(out) {
+      if (!built) return null;
+      const { position } = built.bodies[0].node;
+      return out.set(position.x, position.y + TAG, position.z);
     },
 
     /** Take the ghost away for good. */

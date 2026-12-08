@@ -134,6 +134,9 @@ test('the can pours onto the head – onto a wheel on the head – and weird rob
   starter.group.getObjectByName('eyes').getWorldPosition(eyes);
   assert.ok(Math.abs(at.x - eyes.x) < 1e-6 && Math.abs(at.z - eyes.z) < 1e-6 && at.y > eyes.y + up.y + 0.3,
     `the starter robot: on the top of its head over its eyes (${(at.y - eyes.y).toFixed(2)} over them; its arm is beside its head)`);
+  const face = new Vector3();
+  dresser(starter, 'cheerful').swig.face(face);
+  assert.ok(face.distanceTo(eyes) < 1e-6, 'the camera looks at its face: the eyes, below the spout');
   const wheely = buildRobot(BUILDS.wheelHead(), () => {});
   const onWheel = spoutOf(wheely);
   let wheel = null;

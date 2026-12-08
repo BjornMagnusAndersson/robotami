@@ -14,8 +14,10 @@ import { starterRobot } from '../../src/parts/starter.js';
 import { readFileSync } from 'node:fs';
 import { PARTS } from '../../src/parts/registry.js';
 import { CHAPTERS, LESSONS, lessonProblems, bandFor, atBand, nextLesson, rewardAfter, station, won, begun } from '../../src/learn/course.js';
+import { IDEAS } from '../../src/core/learn.js';
+import { readMs, READ } from '../../src/learn/reading.js';
 import { freshLearning, cleanLearning, finished, isDone, noted } from '../../src/learn/progress.js';
-import { EXAMPLES, lessonRobot, toolSpot, canLift, flagSpot } from '../../src/learn/stage.js';
+import { EXAMPLES, lessonRobot, toolSpot, canLift, flagSpot, powerBoxes } from '../../src/learn/stage.js';
 import { fromTape, makeCheck } from '../../src/learn/checks.js';
 import { allow, createAllow, fits, ALL, BUTTONS } from '../../src/learn/allow.js';
 import { guessedRight, canGuess, createLesson } from '../../src/learn/engine.js';
@@ -47,7 +49,7 @@ import { lightAt, createCrossing } from '../../src/sim/shade.js';
 import { createPower } from '../../src/sim/power.js';
 import { addRobot } from '../../src/sim/robot.js';
 import { PALETTE, MAX_PROGRAMS, cleanProgram, plan, outline, rectangleOf } from '../../src/logic/program.js';
-import { choicePicture, resultPicture, tallyPicture } from '../../src/ui/guesses.js';
+import { choicePicture, resultPicture, tallyPicture, setupsSvg } from '../../src/ui/guesses.js';
 import { pageHtml } from '../../src/ui/notebook.js';
 import { nameOf, named, LAYOUT as LAB } from '../../src/scenes/lab.js';
 
@@ -66,6 +68,7 @@ test('every lesson record is sound: its steps (place, gate, check, line), guess,
     assert.deepEqual(lessonProblems(l, T.lessons), [], l.id);
     assert.ok(l.band >= 1 && l.band <= 2, `${l.id}: written for band 1 or 2`);
     assert.ok(Array.isArray(l.solve) && l.solve.length, `${l.id} has a solve`);
+    assert.ok(Object.hasOwn(IDEAS, l.idea) && T.report.ideas[l.idea]?.lesson, `${l.id}: its idea ${l.idea} is one Námsferill knows and has words for (a finished lesson is told to the parents' report)`);
   }
   for (const c of CHAPTERS) assert.ok(T.lessons.chapters[c.id]?.name && words(T.lessons.chapters[c.id].intro) <= 7, c.id);
   const broken = { ...L('s1-part'), steps: [{ say: 'nope', place: 'garden', allow: { parts: ['no-part'], buttons: ['fly'], sockets: ['left'] }, done: { check: 'magic' } }], levels: {} };
@@ -90,6 +93,13 @@ test('every line Hannes says in a lesson is at most 7 words, and the why card is
   assert.equal(lineOf('lessons.s1-part.steps.off'), T.lessons['s1-part'].steps.off, 'Hannes finds a lesson\'s line by its path');
   assert.equal(setUp(L('s2-servo')).lesson.key('steps.test'), 'lessons.steps.test', 'a line every lesson says alike is shared');
   assert.equal(lineOf('hello'), T.hannesSays.hello);
+});
+
+test('the reading wait: a word a second, never under two seconds, a miss just the least – and a hook is never longer than seven seconds', () => {
+  assert.equal(readMs('Úps!'), READ.least);
+  assert.equal(readMs('Ég bjó til forrit fyrir vélmennið mitt.'), 7000);
+  assert.equal(readMs('Ég bjó til forrit fyrir vélmennið mitt.', true), READ.least);
+  for (const l of LESSONS.values()) assert.ok(readMs(lineOf(`lessons.${l.id}.hook`)) <= 7000, `${l.id}: the hook is read in a breath`);
 });
 
 test('bands: a lesson runs at its own band without math areas; its levels lay over the record band by band', () => {
@@ -417,6 +427,8 @@ test('Námsferill: a finished lesson makes its idea met and solved, with a sente
   assert.deepEqual(book.ideas.wire, ['2027-02-03', '2027-02-03', ''], 'met and solved – "known" waits for a later day');
   const view = dayView(book, '2027-02-03');
   assert.equal(view.story[0], 'Í námskortinu kláraði hann „Fyrsta snúran“ og „Hvert snýst servóið?“.');
+  assert.equal(view.story[1], 'Hugmyndirnar sem hann vann með: Vír ber rafmagn og Servó snýst um ás.', 'the page tells what the lessons were about, not only their names');
+  assert.equal(view.ask.q, T.report.ideas.axis.ask[0], "the question for the grown-up is about the last lesson's idea");
   assert.ok(!view.story.join(' ').match(/fann (hann|líka) út|\*\*/), 'no "figured out", no bold claim: it tells what the check saw');
   assert.equal(view.best, null, 'a lesson is not a fix of his own');
   assert.ok(weekView(book, '2027-02-03').learned.some(s => s.startsWith('Servó snýst um ás')), 'the week lists what the lessons were about');
@@ -787,8 +799,7 @@ const aimed = (turn, hold, rest = 4) => [...(turn ? [['drive', 0, Math.sign(turn
 test('chapter 1, Keiluhöllin, comes after chapter 0 on the course map: its stations go on from 4, every lesson in it', () => {
   assert.deepEqual(CHAPTERS.map(c => c.id).slice(0, 3), ['smidjan', 'stofan', 'keiluhollin'], 'the bowling alley is the station after the lab');
   const bowling = CHAPTERS[2];
-  assert.deepEqual(bowling.lessons.map(l => l.id), ['c1-crash', 'c1-rolls', 'c1-domino', 'c1-bowler', 'c1-heavy', 'c1-fast'], 'heavy or light before fast or slow: fast or slow pushes the heavy ball, so heavy or light comes first');
-  assert.ok(LESSONS.has('c1-fair') && !CHAPTERS.some(c => c.lessons.some(l => l.id === 'c1-fair')), 'the fair test rests off the map until it is remade, its record kept');
+  assert.deepEqual(bowling.lessons.map(l => l.id), ['c1-crash', 'c1-rolls', 'c1-domino', 'c1-bowler', 'c1-heavy', 'c1-fast', 'c1-fair'], 'heavy or light before fast or slow: fast or slow pushes the heavy ball, so heavy or light comes first; the fair test, which needs both, is last');
   assert.ok(bowling.first === CHAPTERS[1].first + CHAPTERS[1].lessons.length, 'its first station is number 4, after the lab\'s 1–3');
   assert.ok(bowling.lessons.every(l => LESSONS.get(l.id) === l && l.chapter === 'keiluhollin'));
   assert.equal(nextLesson('c0-clock'), null, 'a chapter\'s last lesson leads to no other chapter\'s');
@@ -947,52 +958,76 @@ test('chapter 1, heavy or light: Hannes\'s one-block program pushes the beach ba
   assert.ok(lessonProblems({ ...L('c1-heavy'), prize: 'crate' }, T.lessons).some(p => p.includes('no prize toy')), 'a prize must be a prize toy of the hall');
 });
 
-test('chapter 1, a fair test: the robot drives itself to his line – two more batteries change next to nothing, the speed changes it all, and Hannes was wrong', async () => {
-  const record = L('c1-fair'), line = record.steps.find(st => st.done.auto).done;
-  assert.ok(record.stage.ghost && record.stage.robot === 'example:hannes', 'the runs stay as ghosts; it is the robot of Hannes, the same every time');
-  // the set-ups card: the same row is no mistake and no progress, each difference lights up
+test('chapter 1, a fair test: Hannes shows two runs, then the card asks – then two one-change runs, and the speed was it (Hannes was wrong)', async () => {
+  const record = L('c1-fair');
+  assert.ok(record.stage.ghost === 'first' && record.stage.robot === 'example:hannes', 'the first run stays as the ghost beside the others; it is the robot of Hannes, the same every time');
+  assert.ok(record.steps[0].runs?.slow === true && record.steps[1].runs?.slow === false && !record.steps[0].guess && !record.steps[1].guess, 'it shows first: Hannes lets the robot drive himself, snail then hare, before any question');
+  assert.ok(record.steps.slice(0, 2).every(st => Object.keys(st.allow).length === 0), 'while he watches nothing is awake');
+  assert.equal(record.steps[1].robot, 'example:hannesHeavy', 'the two battery boxes come on for the second run – in the hall itself');
+  assert.deepEqual(record.steps.filter(st => st.guess).map(st => [st.say, st.allow.buttons]), [['weight', ['pace']]], 'the question comes after the runs; then only the speed switch is awake');
+  // the whole lesson as a child plays it: he watches both runs, guesses, taps the snail and the arrow, then the hare and the arrow
   const s = setUp(record, { guess: 'weight' });
-  assert.deepEqual([s.lesson.step.say, s.lesson.step.card], ['spot', 'spot'], 'the guess is made over the test of Hannes, then he taps what is not the same');
-  assert.equal(s.lesson.tap('robot'), 'same');
-  assert.equal(s.lesson.tap('weight'), 'differs');
-  assert.equal(s.lesson.step.say, 'spot', 'one of the two found: the card waits for the other');
-  assert.equal(s.lesson.tap('speed'), 'differs');
-  assert.equal(s.lesson.step.say, 'first', 'both found: the first run');
-  assert.equal(s.lesson.tap('speed'), '', 'no card to tap now');
-  // the three runs: light on the hare, two more batteries on the hare, the heavy one on the snail – the speed switch sleeps while he runs
-  await play(s, [['pace', 'slow'], ...record.solve.slice(3)]);
+  await play(s);
   s.hall?.leave();
-  assert.ok(s.refused.includes('pace') && s.refused.length === 1, 'the speed switch sleeps until the step that asks for it: ' + s.refused);
-  assert.deepEqual(s.steps, ['spot', 'first', 'heavy', 'second', 'again', 'slow', 'third']);
-  const [a, b, c] = s.lesson.tally;
+  assert.deepEqual(s.steps, ['lightSlow', 'heavyFast', 'weight', 'heavySlow', 'off', 'lightFast'], 'the steps in order: nothing to tap before the question');
+  assert.deepEqual(s.refused, [], 'every press was one the open step wakes: ' + s.refused);
+  const [a, c, d] = s.lesson.tally;
   assert.ok(s.done && s.done.result === 'speed' && !s.lesson.guessed, `done: it was the speed – he guessed the weight, a surprise (${s.lesson.tally})`);
-  assert.ok(Math.abs(a - b) <= 2 && b - c >= 5, `the batteries: ${a} and ${b} pins, about the same; the snail: ${c}`);
+  assert.ok(a <= 3 && d - a >= 5 && Math.abs(c - a) <= 2, `light on the snail: ${a} pins; the heavy one on the snail: ${c} (about the same); light on the hare: ${d}`);
   assert.equal(s.said.at(-1), 'lessons.c1-fair.results.speed', 'Hannes says he was wrong');
   assert.deepEqual(s.game.state.learning.pages.at(-1), { l: 'c1-fair', d: '2026-12-04', g: 'weight', r: 'speed' }, 'the notebook keeps it');
+  // his reading of the lines: the two things said before and after each run
+  assert.deepEqual(s.said.filter(k => /.(few|won|little)$/.test(k)), ['lessons.c1-fair.steps.few', 'lessons.c1-fair.steps.won', 'lessons.c1-fair.steps.little']);
   // the batteries are weight and nothing else: the same wires, two more boxes
   const mass = r => r.parts.reduce((n, p) => n + PARTS.get(p.part).mass, 0), light = EXAMPLES.hannes(), heavy = EXAMPLES.hannesHeavy();
   assert.deepEqual(heavy.wires, light.wires, 'no wire to the new boxes: they only weigh');
   assert.ok(mass(heavy) - mass(light) >= 1.5 && heavy.parts.slice(light.parts.length).every(p => p.part === 'power-aa'), 'two more battery boxes');
-  // not a lucky line: on lines a little before or beyond it the pairs come out the same way (real thresholds)
-  const keep = line.z;
+  // not a lucky line: on lines a little before or beyond it the story is the same (real thresholds), run by run
+  const keep = record.steps[0].done.z;
   try {
     for (const z of [-1.8, -2.2, -2.5]) {
-      for (const st of record.steps) if (st.done.auto) st.done.z = z;
+      for (const st of record.steps) st.done = { ...st.done, z };
       const run = setUp(record, { guess: 'speed' });
       await play(run);
       run.hall?.leave();
       const [x, y, w] = run.lesson.tally;
-      assert.ok(Math.abs(x - y) <= 2 && y - w >= 5 && x - w >= 5, `the let-go line at ${z}: ${x} light and ${y} heavy on the hare, ${w} on the snail`);
+      assert.ok(run.done && x <= 3 && w - x >= 5 && Math.abs(y - x) <= 2, `the let-go line at ${z}: ${x} light and slow, ${y} heavy and slow, ${w} light and fast`);
     }
-  } finally { for (const st of record.steps) if (st.done.auto) st.done.z = keep; }
-  // Hannes's own test, on the card: the light robot on the snail and the heavy one on the hare knocked exactly this many
-  const light1 = setUp(record, { guess: 'speed' });
-  await play(light1, [['spot', 'weight'], ['spot', 'speed']]);
-  light1.slow = true;
-  await play(light1, [['drive', 1, 0, 0.2], ['drive', 0, 0, 8]]);
-  light1.hall?.leave();
-  assert.deepEqual(record.predict.test, [light1.lesson.tally[0], b], 'the card shows what the pairs really knock');
-  assert.ok(light1.lesson.tally[0] < b, 'the heavy, fast robot of Hannes did knock more – it looked as if the weight won');
+  } finally { for (const st of record.steps) st.done = { ...st.done, z: keep }; }
+  // what the card shows is what Hannes's two runs knocked: the light robot on the snail, the heavy one on the hare
+  const first = setUp(record, { guess: 'speed' });
+  await play(first, [['drive', 0, 0, 12], ['drive', 0, 0, 12]]);
+  first.hall?.leave();
+  assert.equal(first.lesson.phase, 'step');
+  assert.equal(first.lesson.step.say, 'weight', 'both runs watched: the card asked, the guess is made, the snail is next');
+  const [one, two] = first.lesson.runs;
+  assert.equal(one.pins, first.lesson.tally[0], 'the card shows the pins of the first run');
+  assert.ok(two.pins >= 8 && two.pins - one.pins >= 5, `and the second run's: ${one.pins}, ${two.pins}`);
+  // the card draws each run's real battery boxes and speed: the light robot's one box against the heavy one's three – both glowing rows differ
+  const count = robot => robot.parts.filter(p => p.part === 'power-aa').length, boxes = first.lesson.runs.slice(0, 2).map(r => powerBoxes(r.robot));
+  assert.deepEqual(boxes, [count(EXAMPLES.hannes()), count(EXAMPLES.hannesHeavy())], 'the batteries on the card match the robots he saw');
+  assert.ok(boxes[1] > boxes[0], `the heavy robot has more boxes (${boxes})`);
+  const card = setupsSvg(first.lesson.runs.slice(0, 2).map(r => ({ ...r, batteries: powerBoxes(r.robot) })), ['weight', 'speed']);
+  const [left, right] = [0, 1].map(side => [...card.matchAll(/<g transform="translate\(([-\d.]+) 37\) scale\(\.9\)">/g)].filter(m => (+m[1] < 100) === !side).length);
+  assert.deepEqual([left, right], boxes, 'the card draws one icon per box on each side: the weight row differs');
+  const bars = tallyPicture([1, 2, 10], 'pin', first.lesson.runs.slice(0, 3).map(r => ({ ...r, batteries: powerBoxes(r.robot) })));
+  assert.ok(bars.includes('scale(.27)') && bars.includes('scale(.45)'), 'the bars carry their speed and battery icons');
+  assert.ok(first.lesson.runs.slice(0, 2).every((r, i) => r.slow === (i === 0)), 'snail then hare');
+  // each of his runs is one run from the start line: once it is done the arrow (and start again) sleep – only the next step's button is awake
+  const after = setUp(record, { guess: 'speed' });
+  await play(after, [['drive', 0, 0, 12], ['drive', 0, 0, 12], ['pace', 'slow'], ['drive', 1, 0, 0.2], ['drive', 0, 0, 8]]);
+  assert.equal(after.lesson.step.say, 'off', 'the heavy run is done: the batteries come off');
+  assert.ok(!allow.button('drive') && !allow.button('reset') && allow.button('pace'), 'the arrows and start again sleep after his run; only the speed switch is awake');
+  after.hall?.leave();
+  const last = setUp(record, { guess: 'speed' });
+  await play(last);
+  assert.ok(last.done && !allow.button('drive') && !allow.button('reset') && !allow.button('pace'), 'after his last run nothing is awake until he closes the card');
+  last.hall?.leave();
+  // "start again" in a run of his own sets that run up anew – it never takes him back to Hannes's runs
+  const again = setUp(record, { guess: 'speed' });
+  await play(again, [['drive', 0, 0, 12], ['drive', 0, 0, 12], ['pace', 'slow'], ['drive', 1, 0, 0.1], ['reset'], ['drive', 0, 0, 0.2]]);
+  assert.equal(again.lesson.step.say, 'heavySlow', 'on his own run, start again stays on that run');
+  again.hall?.leave();
 });
 
 test('the knocked and restarted checks on their own: falls counted once settled, touches only while a toy stands straight', () => {
@@ -1040,7 +1075,7 @@ const tilting = (holds, gap = 0.6) => holds.flatMap((h, i) => [...(i ? [['drive'
 // the top (the meter must answer by itself)
 const HANDS = [[16], Array(40).fill(0.4), [3, 2, 1, 12], [7, 10]];
 
-test('chapter 3, Sterkur grunnur, comes after the first programs on the course map: its stations go on from 17, every lesson in it – its Lokaverk last, then its card', () => {
+test('chapter 3, Sterkur grunnur, comes after the first programs on the course map: its stations go on from 18, every lesson in it – its Lokaverk last, then its card', () => {
   assert.deepEqual(CHAPTERS.slice(0, 5).map(c => c.id), ['smidjan', 'stofan', 'keiluhollin', 'forritin', 'grunnur']);
   const base = CHAPTERS[4];
   assert.deepEqual(base.lessons.map(l => l.id), ['c3-tip', 'c3-legs', 'c3-low', 'c3-wide', 'c3-weird', 'c3-final']);
@@ -1048,7 +1083,7 @@ test('chapter 3, Sterkur grunnur, comes after the first programs on the course m
   assert.ok(['c3-weird', 'c3-tip', 'c7-brake', 'c1-bowler', 'nope'].every(id => rewardAfter(id) === null), 'and no other lesson (only a chapter\'s Lokaverk; the first chapters have no card)');
   assert.ok(typeof T.lessons.chapters.grunnur.card === 'string' && typeof T.lessons.chapterDone === 'string', 'the card\'s words');
   assert.equal(base.first, CHAPTERS[3].first + CHAPTERS[3].lessons.length, 'its first station is number 17, after the first programs\' 10–16');
-  assert.equal(station('c3-final'), '22');
+  assert.equal(station('c3-final'), '23');
   assert.ok(base.lessons.every(l => LESSONS.get(l.id) === l && l.chapter === 'grunnur' && l.band === 1), 'every lesson works at band 1');
   assert.equal(T.lessons.chapters.grunnur.name, 'Sterkur grunnur');
   assert.ok(lessonProblems({ ...L('c3-wide'), steps: [{ ...L('c3-wide').steps[1], robot: 'example:nope' }] }, T.lessons).some(p => p.includes('no ready robot')), 'a step\'s robot must be one of Hannes\'s');
@@ -1549,11 +1584,11 @@ test('chapter 7, a steady landing: the weird robot mostly goes over landing a Mo
 /** The block kinds of a row (src/logic/program.js kindOf, as the palette names them). */
 const kinds = row => row.map(b => (b.b === 'turn' ? b.dir : b.b));
 
-test('chapter 2, Fyrstu forritin, comes after the bowling alley on the course map: stations 10–16, every lesson with Hannes\'s robot, in the lab but Keiluforritið in the hall – its Lokaverk last, then its card', () => {
+test('chapter 2, Fyrstu forritin, comes after the bowling alley on the course map: stations 11–17, every lesson with Hannes\'s robot, in the lab but Keiluforritið in the hall – its Lokaverk last, then its card', () => {
   const programs = CHAPTERS.find(c => c.id === 'forritin'), bowling = CHAPTERS.find(c => c.id === 'keiluhollin');
   assert.equal(CHAPTERS.indexOf(programs), CHAPTERS.indexOf(bowling) + 1, 'between the bowling alley and the strong base (LEARNING\'s chapter 2)');
   assert.deepEqual(programs.lessons.map(l => l.id), ['c2-hannes', 'c2-steps', 'c2-line', 'c2-turn', 'c2-dance', 'c2-pins', 'c2-bugs']);
-  assert.deepEqual(programs.lessons.map(l => station(l.id)), ['10', '11', '12', '13', '14', '15', '16'], 'numbered on from the bowling alley\'s 4–9');
+  assert.deepEqual(programs.lessons.map(l => station(l.id)), ['11', '12', '13', '14', '15', '16', '17'], 'numbered on from the bowling alley\'s 4–10');
   assert.equal(station('s2-servo'), 'S2');
   assert.equal(rewardAfter('c2-bugs'), programs, 'the chapter\'s card follows its Lokaverk');
   assert.ok(T.lessons.chapters.forritin.name === 'Fyrstu forritin' && typeof T.lessons.chapters.forritin.card === 'string');
@@ -3127,4 +3162,37 @@ test('Breitt eða mjótt?: a taller tower than the others in the chapter – tip
     assert.ok(narrow <= 10 && wide >= narrow + 2, `held ${hand.length} times: ${narrow} → ${wide}`);
     assert.equal(run.done.result, 'wide');
   }
+});
+
+test("a program's run is one try: after ▶ it sleeps – a second ▶ from half way is refused – until \"start again\", which Hannes points at and which stays awake meanwhile", async () => {
+  const lesson = L('c1-heavy'), real = lesson.steps[0].done;
+  lesson.steps[0].done = { ...real, min: 99 };             // (a try that cannot count: nothing is ever enough, so the step stays open after the run)
+  try {
+    const s = setUp(lesson, { band: 1 });
+    await play(s, [['program']]);
+    assert.equal(allow.button('programs'), false, '▶ sleeps once the run has been made');
+    assert.equal(allow.button('reset'), true, 'start again is awake: the one way on');
+    assert.equal(s.hall.program(), false, 'a second ▶ from where the robot stands does nothing');
+    assert.equal(s.said.at(-1), s.lesson.key('steps.again'), 'Hannes says to start again');
+    assert.equal(s.pointed.at(-1), '#reset', '…pointing at it');
+    assert.ok(s.hall.reset());
+    assert.equal(allow.button('programs'), true, 'after start again the next try may run');
+    s.hall.leave();
+  } finally { lesson.steps[0].done = real; allow.set(null); }
+});
+
+test('every hall step that lets him run a program (▶) is covered by the one-try rule: ▶ is a program button, so after a run it sleeps in every such lesson', () => {
+  const steps = [...LESSONS.values()].flatMap(l => atBand(l, l.band).steps.filter(st => st.allow?.buttons?.includes('programs')).map(st => [l.id, st]));
+  assert.deepEqual([...new Set(steps.map(([id]) => id))].sort(), ['c1-heavy', 'c2-pins', 'c8-turn'], 'the three lessons with a ▶ in the hall: a new one must be added here, and keep its "start again"');
+  for (const [id, st] of steps) assert.equal(st.place, 'hall', `${id}: ▶ in a lesson is the hall's program row`);
+  const gate = createAllow();
+  gate.set({ buttons: ['programs'] });
+  assert.ok(gate.button('programs') && !gate.button('reset'));
+  gate.spend('programs');
+  assert.ok(!gate.button('programs') && gate.button('reset'), 'spent: asleep, and start again wakes');
+  gate.set({ buttons: ['programs'] });
+  assert.ok(gate.button('programs') && !gate.button('reset'), 'a new step (or start again) gives the try back');
+  const free = createAllow();
+  free.spend('programs');
+  assert.ok(free.button('programs'), 'free play is never touched');
 });

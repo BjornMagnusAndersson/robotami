@@ -3463,8 +3463,62 @@ try {
   await page.click('#lessonBar [data-act="stop"]');
   await page.locator('body:not([data-lesson])').waitFor({ timeout: 8000 }).catch(() => {});
   await page.waitForTimeout(1000);
+  // a program's run is one try (c1-heavy): the moment ▶ is tapped it sleeps (a second ▶ from half way is no try), and start again is awake
   await page.click('#courseOpen');
-  ok(await page.locator('#course [data-lesson="c1-fair"]').count() === 0, 'the fair test rests off the map until it is remade');
+  await page.click('#course [data-lesson="c1-heavy"]');
+  await page.click('#lessonGo');
+  await page.locator('#lessonGuess:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  await page.click('#lessonGuess [data-choice="beach"]');
+  await leads(T.lessons['c1-heavy'].steps.light);
+  ok(!await asleep('#programGo'), `c1-heavy: ▶ is awake and Hannes points at it: "${T.lessons['c1-heavy'].steps.light}"`);
+  await page.click('#programGo');
+  ok(await page.waitForFunction(() => document.getElementById('programGo').classList.contains('asleep'), null, { timeout: 8000 }).then(() => true, () => false) && !await asleep('#reset'),
+    'c1-heavy: after ▶ the run is the try – ▶ sleeps at once, start again is awake');
+  await page.click('#lessonBar [data-act="stop"]');
+  await page.locator('body:not([data-lesson])').waitFor({ timeout: 8000 }).catch(() => {});
+  await page.waitForTimeout(1000);
+  // a fair test (the chapter's last): Hannes shows two runs first – two battery boxes pop on in the hall itself – then the card asks, then two one-change runs
+  const fair = T.lessons['c1-fair'];
+  await page.click('#courseOpen');
+  ok(await page.locator('#course [data-lesson="c1-fair"] span').textContent() === station('c1-fair') && !!fair, `a fair test is station ${station('c1-fair')}, the chapter's last`);
+  await page.click('#course [data-lesson="c1-fair"]');
+  await page.click('#lessonGo');
+  ok(await leads(fair.steps.lightSlow) && await page.locator('#lessonGuess').isHidden() && await asleep('#drive [data-hold="up"]') && await asleep('#drive [data-pace="fast"]'),
+    `it shows first, with no question: Hannes says "${fair.steps.lightSlow}" and nothing is awake`);
+  ok(await page.locator('#drive [data-pace="slow"][aria-pressed="true"]').count() === 1 && !await page.evaluate(() => document.body.hasAttribute('data-ghost')),
+    'the robot drives itself on the snail; no ghost yet');
+  const fairHall = await page.evaluate(() => document.body.dataset.place);
+  ok(await leads(fair.steps.few), `it came to his line and a few pins fell: "${fair.steps.few}"`);
+  ok(await leads(fair.steps.heavyFast) && await page.evaluate(() => document.body.dataset.place) === fairHall && await page.locator('#drive [data-pace="fast"][aria-pressed="true"]').count() === 1,
+    `two battery boxes popped on right there in the hall (no trip to the workshop) and the switch is on the hare: "${fair.steps.heavyFast}"`);
+  ok(await page.waitForFunction(() => document.body.hasAttribute('data-ghost') && !document.querySelector('#drive .ghost-tag').hidden, null, { timeout: 15000 }).then(() => true, () => false),
+    'the first run stands beside it as a ghost, tagged');
+  ok(await leads(fair.steps.won), `many pins fell: "${fair.steps.won}"`);
+  await page.locator('#lessonGuess:not([hidden])').waitFor({ timeout: 20000 }).catch(() => {});
+  ok(await page.locator('#lessonGuess [data-choice]').count() === 3 && await page.locator('#lessonGuess .l-sets .row.on').count() === 2,
+    'then the question about what he saw: the two runs side by side, the two things that changed glowing, three things to guess');
+  await page.click('#lessonGuess [data-choice="weight"]');
+  ok(await leads(fair.steps.weight) && !await asleep('#drive [data-pace="slow"]') && await asleep('#drive [data-hold="up"]'),
+    `Hannes doubts – "${fair.steps.weight}" – and only the speed switch is awake`);
+  await page.click('#drive [data-pace="slow"]');
+  ok(await leads(fair.steps.heavySlow) && !await asleep('#drive [data-hold="up"]') && await asleep('#drive [data-pace="fast"]'),
+    `on the snail the arrow wakes: "${fair.steps.heavySlow}"`);
+  await hold(page, 'up', 300);
+  ok(await leads(fair.steps.little), `the heavy robot drove itself to the line: few pins – "${fair.steps.little}"`);
+  ok(await leads(fair.steps.off) && !await asleep('#drive [data-pace="fast"]') && await asleep('#drive [data-hold="up"]'), `the boxes pop off: "${fair.steps.off}" – only the hare is awake`);
+  await page.click('#drive [data-pace="fast"]');
+  ok(await leads(fair.steps.lightFast) && !await asleep('#drive [data-hold="up"]'), `light and fast: "${fair.steps.lightFast}"`);
+  await hold(page, 'up', 300);
+  const fairDone = await page.waitForFunction(text => document.querySelector('#hannesText')?.textContent === text, fair.results.speed, { timeout: 30000 }).then(() => true, () => false);
+  const page1 = (await fromSave(page, learned, l => !!l?.pages?.some(p => p.l === 'c1-fair')))?.pages?.find(p => p.l === 'c1-fair');
+  ok(fairDone && page1?.g === 'weight' && page1?.r === 'speed', `it was the speed, and Hannes says he was wrong: "${fair.results.speed}" – on his notebook page`);
+  await page.locator('#lessonWhy:not([hidden])').waitFor({ timeout: 10000 }).catch(() => {});
+  ok(await page.locator('#lessonWhy .nb-page').isVisible() && await page.locator('#lessonWhy .w-fair').isVisible(), 'the card has the fair-test picture and his three runs as bars');
+  await page.click('#lessonWhy [data-act="ok"]');
+  await page.locator('#course:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await page.locator('#course [data-lesson="c1-fair"].done').count() === 1 && !await page.evaluate(() => document.body.hasAttribute('data-ghost')), 'one Flott: ticked on the map, the ghost gone from the hall');
+  await page.click('#course .panel-x');
+  await page.click('#courseOpen');
   const tower = T.lessons['c3-tip'];
   ok(await page.locator('#course [data-lesson="c3-tip"] span').textContent() === station('c3-tip') && !!tower,
     `the strong base is on the map after the first programs: its first station is number ${station('c3-tip')}`);

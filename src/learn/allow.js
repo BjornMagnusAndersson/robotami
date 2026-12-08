@@ -139,6 +139,7 @@ export function createAllow() {
   let now = ALL;
   /** @type {Set<() => void>} */
   const heard = new Set();
+  const spent = new Set();       // buttons used up for this try (spend): asleep until the next step or "start again" sets the gate anew
   return /** @satisfies {Sealed} */ ({
     /** The description in force. */
     get now() { return now; },
@@ -147,6 +148,7 @@ export function createAllow() {
     /** A lesson step's description (only what it names), or null for free play again; the listeners hear it. @param {Partial<Allowed> | null} step */
     set(step) {
       now = step ? only(step) : ALL;
+      spent.clear();
       for (const fn of heard) fn();
     },
     /** True when the tray may show part `id`. @param {string} id */
@@ -177,7 +179,17 @@ export function createAllow() {
     /** True when his row in the lab may be changed: the box shows a block (or all of them). */
     get edits() { return now.blocks === null || now.blocks.length > 0; },
     /** True when the button called `name` (BUTTONS) is awake. @param {string} name */
-    button: name => has(now.buttons, name),
+    button: name => (has(now.buttons, name) && !spent.has(name)) || (name === 'reset' && spent.size > 0),
+    /**
+     * A try is one go (a program's ▶: it drives from where the robot stands, so a second ▶ from half way is no try): while a
+     * lesson holds the gate, button `name` sleeps until the next step or "start again" – and "start again" is awake meanwhile,
+     * the one way on. Free play is not touched. @param {string} name
+     */
+    spend(name) {
+      if (now === ALL || spent.has(name)) return;
+      spent.add(name);
+      for (const fn of heard) fn();
+    },
     /** True when this change of the robot is allowed now (fits). @param {SavedRobot} before @param {SavedRobot} after */
     edit: (before, after) => fits(now, before, after),
     /** Call fn() every time the description changes; returns the way to stop hearing it. @param {() => void} fn */

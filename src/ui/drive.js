@@ -156,7 +156,7 @@ function blockIcon(block) {
  * in the picker (0, 1 …), onGarden() by the garden button, onPace(slow) by the speed switch (true: the snail), onPen() by
  * the pen button, onArrange() by the Brautasmiðja button (src/ui/arrange.js).
  * Returns { input, root, show(on), pace(slow), squares(n), dancing(on), block(b), gravity(key), servos(count), servo(i), limbs(arms, claws),
- * boosters(count), horns(count), pens(count), pen(down), throwers(count), tapped(key), tilting(on), dropping(on), holding(on), air(level), plugs(groups), placePlug(i, point | null, plugged), cells(levels),
+ * boosters(count), horns(count), pens(count), pen(down), throwers(count), tapped(key), tilting(on), dropping(on), holding(on), air(level), plugs(groups), placePlug(i, point | null, plugged), tagGhost(point | null), cells(levels),
  * cell(i, orka, load, state), garden(stars) }:
  * input = { forward, turn, arm, claw } from -1 to 1 and boost, throw, tilt, drop and letgo (0 or 1), kept up to date while buttons
  * are held (the game reads it every physics step).
@@ -184,7 +184,8 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
 <div id="gravity" role="group" data-allow="planets" aria-label="${T.drive.gravity}">${Object.keys(T.planets).map(key =>
   `<button class="planet" data-planet="${key}" aria-pressed="false">${iconSvg(key)}<span>${T.planets[key]}</span></button>`).join('')}</div>
 <div id="gauges"><div id="odometer" data-squares="0">${iconSvg('wheel')}<b>0</b><span>${byCount(T.drive.squares, 0)}</span></div><div id="cells" role="group" aria-label="${T.drive.power}"></div></div>
-<div class="plugs" data-allow="plugs"></div>`;
+<div class="plugs" data-allow="plugs"></div>
+<div class="ghost-tag" hidden>${iconSvg('ghost')}<span>${T.drive.ghost}</span></div>`;
   document.getElementById('stage').after(root);
 
   const held = { up: 0, down: 0, left: 0, right: 0, armUp: 0, armDown: 0, open: 0, close: 0, boost: 0, horn: 0, throw: 0, tilt: 0, drop: 0, letgo: 0 };
@@ -317,7 +318,7 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
     placed = now;
     out.forEach((el, i) => { el.style.setProperty('--slot', String(i % 3)); el.style.setProperty('--xrow', String(Math.floor(i / 3))); el.dataset.row = String(Math.floor(i / 3)); el.dataset.at = String(i); });
   }
-  const plugLayer = root.querySelector('.plugs'), cellBox = root.querySelector('#cells');
+  const plugLayer = root.querySelector('.plugs'), cellBox = root.querySelector('#cells'), tag = /** @type {HTMLElement} */ (root.querySelector('.ghost-tag'));
   let cells = [];                                        // per power meter: its element and its two bars' (orka, load), and what they show now (o, l, state)
   let rings = [];                                        // per plug: { el, x, y, plugged } as last shown
 
@@ -502,6 +503,12 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
         el.addEventListener('click', () => onPlug(i));
         return { el, x: Infinity, y: Infinity, plugged: null };
       });
+    },
+
+    /** The little "Síðast" tag hangs at screen point { x, y } (over the ghost run), or goes away (null). Touches the page only for changes. */
+    tagGhost(point) {
+      if (tag.hidden !== !point) tag.hidden = !point;
+      if (point) tag.style.transform = `translate(${Math.round(point.x)}px, ${Math.round(point.y)}px)`;
     },
 
     /** Move plug ring i to screen point { x, y } (or hide it: null), marked as plugged in or out. Touches the page only for changes. */
