@@ -15,6 +15,7 @@ import { readFileSync } from 'node:fs';
 import { PARTS } from '../../src/parts/registry.js';
 import { CHAPTERS, LESSONS, lessonProblems, bandFor, atBand, nextLesson, rewardAfter, station, won, begun } from '../../src/learn/course.js';
 import { IDEAS } from '../../src/core/learn.js';
+import { readMs, READ } from '../../src/learn/reading.js';
 import { freshLearning, cleanLearning, finished, isDone, noted } from '../../src/learn/progress.js';
 import { EXAMPLES, lessonRobot, toolSpot, canLift, flagSpot } from '../../src/learn/stage.js';
 import { fromTape, makeCheck } from '../../src/learn/checks.js';
@@ -92,6 +93,13 @@ test('every line Hannes says in a lesson is at most 7 words, and the why card is
   assert.equal(lineOf('lessons.s1-part.steps.off'), T.lessons['s1-part'].steps.off, 'Hannes finds a lesson\'s line by its path');
   assert.equal(setUp(L('s2-servo')).lesson.key('steps.test'), 'lessons.steps.test', 'a line every lesson says alike is shared');
   assert.equal(lineOf('hello'), T.hannesSays.hello);
+});
+
+test('the reading wait: a word a second, never under two seconds, a miss just the least – and a hook is never longer than seven seconds', () => {
+  assert.equal(readMs('Úps!'), READ.least);
+  assert.equal(readMs('Ég bjó til forrit fyrir vélmennið mitt.'), 7000);
+  assert.equal(readMs('Ég bjó til forrit fyrir vélmennið mitt.', true), READ.least);
+  for (const l of LESSONS.values()) assert.ok(readMs(lineOf(`lessons.${l.id}.hook`)) <= 7000, `${l.id}: the hook is read in a breath`);
 });
 
 test('bands: a lesson runs at its own band without math areas; its levels lay over the record band by band', () => {
