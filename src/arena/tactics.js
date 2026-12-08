@@ -33,12 +33,15 @@
              it isn't coming on – and again
      dash    (boost slam) line it up from afar, back up a little
              (its tell), then boost and ram it
-     bonk    (the arm as a hammer, FIGHTS.md §2.4) a servo arm that
-             lifts – not a flipper plate – goes all the way up (its tell)
-             while it closes in, and once the other robot is under it
-             comes down hard on its top: a knock there loosens bolts,
-             pops a plug, makes a brain dizzy (src/arena/effects.js);
-             up again, and again, a few times
+     bonk    (the arm as a hammer, FIGHTS.md §2.4) its servo arms that
+             lift – not a flipper plate – go all the way up (its tell)
+             while it closes in, and once the other robot is under
+             them come down hard on its top: a knock there loosens
+             bolts, pops a plug, makes a brain dizzy (src/arena/
+             effects.js); up again, and again, a few times. Two arms
+             swing together (both hammers at once; with a flipper
+             plate that must stay put, picked in turn step by step):
+             every arm he built does something
      hunt    (the cable hunt, FIGHTS.md §2: protect your cables) with a
              tool – a claw, a flipper, a spinner, a scoop – it picks
              the other robot's plug that faces it most (its eyes on
@@ -212,8 +215,22 @@ function drag(m) {
 /** Robot sheet `s` can drive: it has driven wheels. @param {import('./read.js').Sheet} s */
 const drives = s => s.wheels > 0;
 
-/** Robot sheet `s`'s arm to bonk with: its first servo arm that lifts something and isn't a flipper plate, or undefined. @param {import('./read.js').Sheet} s */
-const hammer = s => s.arms.find(a => a.lifts && a.id !== 'flipper');
+/** Robot sheet `s`'s arms to bonk with: its servo arms that lift something and aren't a flipper plate. @param {import('./read.js').Sheet} s */
+export const hammers = s => s.arms.filter(a => a.lifts && a.id !== 'flipper');
+
+/**
+ * Hold the arm buttons so its arms `list` (of the sheet's arms) walk to `place`: all of them at once with the "every arm"
+ * button when they are all its lifting arms; else (a flipper plate must stay put) the arm picked changes every step, as
+ * quick fingers would – each of them walks there at half its speed.
+ * @param {Mind} m
+ * @param {{ index: number }[]} list
+ * @param {number} place
+ */
+export function armsTo(m, list, place) {
+  const all = m.mine.arms.every(a => !a.lifts || list.includes(a)), arm = all ? list[0] : list[m.tick % list.length];
+  armTo(m, arm.index, place);
+  if (all && list.length > 1 && m.order.arm) m.order.servo = -1;
+}
 
 /** Its first tool that still works to hunt a plug with (HUNTERS: the hardest hitter first), as it is now; or undefined. @param {Mind} m */
 const hunter = m => HUNTERS.map(kind => m.tool(kind)).find(t => t?.live);
@@ -450,27 +467,29 @@ export const TACTICS = [
     },
   },
   {
-    id: 'bonk', family: 'hit', needs: mine => drives(mine) && !!hammer(mine),
+    id: 'bonk', family: 'hit', needs: mine => drives(mine) && hammers(mine).length > 0,
     score: ({ c, me, mine, running, plan }) => (running === 'bonk' && plan.down !== undefined ? 2
-      : me.fx.lost.includes(hammer(mine).n) ? 0 : 0.7 + 0.4 * ramp(c.dist, 12, 6)),
+      : hammers(mine).every(a => me.fx.lost.includes(a.n)) ? 0 : 0.7 + 0.4 * ramp(c.dist, 12, 6)),
     /**
      * The arm all the way up (the tell) while it comes on; once the other robot is near and in front of it, the arm
      * comes down on it hard; up again and the next blow. Done when it has landed its blows (a tool hit noted), given up
      * when none landed.
      */
     act(m) {
-      const { me, plan, tick, c } = m, arm = hammer(m.mine), j = me.arms[arm.index], at = ahead(m);
+      const { me, plan, tick, c } = m, at = ahead(m), all = hammers(m.mine).filter(a => !me.fx.lost.includes(a.n));
+      if (!all.length) { m.done = 'miss'; return; }
+      const j = me.arms[all[0].index], arms = all;              // (every arm it has comes down: src/arena/tactics.js armsTo)
       plan.start ??= tick; plan.swings ??= 0;
       plan.busy = true;
       if (me.hitAt > plan.start) plan.hit = true;
       if (plan.down !== undefined) {                              // the blow: down on it, still pressing in
-        armTo(m, arm.index, j.floor);
+        armsTo(m, arms, j.floor);
         toward(m, at.x, at.z, 0.5);
         if (tick - plan.down >= BONK.down) { plan.down = undefined; plan.swings++; }
         return;
       }
       if (plan.swings >= BONK.swings || tick - plan.start > BONK.give) { m.done = plan.hit ? 'ok' : 'miss'; return; }
-      armTo(m, arm.index, 0);
+      armsTo(m, arms, 0);
       toward(m, at.x, at.z, c.dist > BONK.near ? 1 : 0.4);
       if (j.at > BONK.up) return;
       if (!plan.raised) { plan.raised = true; m.note({ kind: 'tell', what: 'raise' }); }
@@ -513,7 +532,7 @@ export const TACTICS = [
         if (plan.port >= 0) m.note({ kind: 'show', what: 'hunt', n: them.ports[plan.port].n, wire: them.ports[plan.port].wire });
       }
       const p = them.ports[plan.port], faces = p ? facing(m, p) : -1;
-      if (!tool || (plan.going && faces < HUNT.lost) || plan.tries >= HUNT.tries || tick - plan.start > HUNT.give) { m.done = 'miss'; return; }
+      if (!tool || !p || (plan.going && faces < HUNT.lost) || plan.tries >= HUNT.tries || tick - plan.start > HUNT.give) { m.done = 'miss'; return; }
       plan.busy = true;
       const claw = tool.kind === 'claw' ? m.mine.claws[0] : null, plate = tool.kind === 'flipper' ? m.mine.flippers[0] : null;
       if (claw?.servo >= 0) { order.servo = claw.servo; order.arm = tool.y < p.y - HUNT.high ? 1 : tool.y > p.y + HUNT.high ? -1 : 0; }

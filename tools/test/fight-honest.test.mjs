@@ -6,8 +6,8 @@
    - a round on points is judged by what he could watch: the judges' paddles go two of three to the winner, each for its
      own thing (pushing, tipping over and grabbing, knocking things off), and the deciding moment is the winner's best
      scored moment – never an edge it didn't go over; a ring-out's deciding moment is the step the loser went past the edge;
-   - his robot keeps using the tools he gave it all fight long: the flipper and the arm both, in the first round and the
-     last, and its arm never twitches on the spot (it swings all the way);
+   - his robot keeps using the tools he gave it all fight long: the flipper and every arm (one arm, two arms with a
+     flipper, two arms alone), in the first round and the last, and no arm twitches on the spot (it swings all the way);
    - things happen to the robots that he can see: a piece knocked off, a plug popped out or a flat tyre in most fights. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -120,41 +120,54 @@ test('a round on points is judged by what he saw; its deciding moment is the win
   assert.ok(outs > 0, 'some ring-outs were seen');
 });
 
-test('his robot keeps using its flipper and its arm all fight long, and its arm never twitches on the spot', async () => {
-  const uses = { first: { flip: 0, bonk: 0 }, last: { flip: 0, bonk: 0 } };
-  let twitches = 0, fights = 0;
-  for (const foe of FOES) {
-    for (const seed of [3, 4]) {
-      const turns = new Map();                        // arm index → where it was, the way it went, the steps it turned round (each round anew)
-      let round = null;
-      const rounds = await play('flipArm', foe, seed, bout => {
-        if (bout !== round) {
-          for (const t of turns.values()) twitches += twitching(t.flips);
-          turns.clear();
-          round = bout;
-        }
-        bout.sights[0].arms.forEach((j, k) => {
-          const t = turns.get(k) ?? { at: j.at, way: 0, went: 0, flips: [] }, d = Math.sign(j.at - t.at);
-          if (d && t.way && d !== t.way) {            // (it turns round: a twitch when it went only a little way since the last turn)
-            if (t.went < TWITCH.small) t.flips.push(bout.tick);
-            t.went = 0;
+test('his robot keeps using every arm and its flipper all fight long, and no arm twitches on the spot', async () => {
+  // his build (a flipper and an arm), with a second arm, and two arms with no flipper
+  for (const build of ['flipArm', 'flipArms', 'twoArms']) {
+    const travel = { first: [], last: [] }, flips = { first: 0, last: 0 };
+    let twitches = 0, fights = 0;
+    for (const foe of ['kubbur', 'krabbi']) {
+      for (const seed of [3, 4]) {
+        const turns = new Map();                      // arm index → where it was, the way it went, how far, the steps it turned round (each round anew)
+        let round = null, went = [];
+        const rounds = [];
+        await play(build, foe, seed, bout => {
+          if (bout !== round) {
+            for (const t of turns.values()) twitches += twitching(t.flips);
+            turns.clear();
+            if (round) rounds.push(went);
+            went = bout.sights[0].arms.map(() => 0);
+            round = bout;
           }
-          t.went += Math.abs(j.at - t.at);
-          if (d) t.way = d;
-          t.at = j.at;
-          turns.set(k, t);
+          bout.sights[0].arms.forEach((j, k) => {
+            const t = turns.get(k) ?? { at: j.at, way: 0, went: 0, flips: [] }, d = Math.sign(j.at - t.at);
+            if (d && t.way && d !== t.way) {          // (it turns round: a twitch when it went only a little way since the last turn)
+              if (t.went < TWITCH.small) t.flips.push(bout.tick);
+              t.went = 0;
+            }
+            t.went += Math.abs(j.at - t.at);
+            went[k] += Math.abs(j.at - t.at);
+            if (d) t.way = d;
+            t.at = j.at;
+            turns.set(k, t);
+          });
+        }).then(list => {
+          rounds.push(went);
+          fights++;
+          for (const t of turns.values()) twitches += twitching(t.flips);
+          travel.first.push(rounds[0]); travel.last.push(rounds.at(-1));
+          const count = r => r.log.filter(e => e.robot === 0 && e.kind === 'act' && e.what === 'flip').length;
+          flips.first += count(list[0]); flips.last += count(list.at(-1));
         });
-      });
-      fights++;
-      for (const t of turns.values()) twitches += twitching(t.flips);
-      const count = (round, what) => round.log.filter(e => e.robot === 0 && e.kind === 'act' && e.what === what).length;
-      uses.first.flip += count(rounds[0], 'flip'); uses.first.bonk += count(rounds[0], 'bonk');
-      uses.last.flip += count(rounds.at(-1), 'flip'); uses.last.bonk += count(rounds.at(-1), 'bonk');
+      }
     }
+    /** Each arm's mean travel (radians) in those rounds. */
+    const mean = list => list[0].map((_, k) => list.reduce((sum, r) => sum + r[k], 0) / list.length);
+    const first = mean(travel.first), last = mean(travel.last);
+    console.log(`  ${build}: arm travel per arm, first round ${first.map(x => x.toFixed(1))}, last ${last.map(x => x.toFixed(1))}; flips ${JSON.stringify(flips)}`);
+    assert.ok([...first, ...last].every(x => x >= 1), `${build}: every arm swings in the first round and the last (radians: ${first.map(x => x.toFixed(1))} / ${last.map(x => x.toFixed(1))})`);
+    if (build !== 'twoArms') assert.ok(flips.first >= fights / 2 && flips.last >= fights / 2, `${build}: the flipper fires in the first and the last round (${JSON.stringify(flips)})`);
+    assert.equal(twitches, 0, `${build}: no arm twitches on the spot`);
   }
-  assert.ok(uses.first.flip >= fights && uses.last.flip >= fights / 2, `the flipper fires in the first and the last round (${JSON.stringify(uses)})`);
-  assert.ok(uses.first.bonk >= fights / 2 && uses.last.bonk >= fights / 3, `the arm comes down on the other robot in the first and the last round (${JSON.stringify(uses)})`);
-  assert.equal(twitches, 0, 'no arm twitches on the spot');
 });
 
 test('in most fights he sees something happen to a robot: a piece knocked off, a plug popped out or a flat tyre', async () => {

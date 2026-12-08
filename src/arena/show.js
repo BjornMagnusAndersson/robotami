@@ -84,7 +84,7 @@ export const SHOWN = {
   hunt: { glance: true },
   pop: { bubble: 'pop', mood: 'happy' },
   crowd: { bubble: 'crowd', act: 'taunt', mood: 'happy' },
-  stare: { mood: 'determined' },
+  stare: { bubble: 'stare', mood: 'determined' },
   angry: { bubble: 'angry', mood: 'determined' },
   fired: { bubble: 'fired', act: 'taunt', mood: 'determined' },
 };

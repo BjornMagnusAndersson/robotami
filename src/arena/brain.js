@@ -94,7 +94,7 @@
    random numbers it is given (src/core/rng.js).
    --------------------------------------------------------------- */
 import { span } from '../core/ease.js';
-import { TACTICS, toward, wrap, skid, brake, armTo } from './tactics.js';
+import { TACTICS, toward, wrap, skid, brake, armTo, armsTo, hammers } from './tactics.js';
 
 /**
  * A style (a personality): how much it likes each tactic (like: tactic id → weight; 0 = never), how many steps old its
@@ -193,10 +193,10 @@ const SHOVE = { back: 2, apart: 20 };
 const BACK = { room: 3.5 };
 export const ROCK = { ticks: 36, near: 6.8, coming: 1, cut: 2 };
 // the lucha moments: playing to the crowd lasts `ticks` steps, the first `turn` of them turning to the fans, its chance
-// `chance` + half the style's showy (only further than SHOW.edge from an edge); the stare-down after the referee parts
+// `chance` + `showy` × the style's showy (a show-off plays to the crowd almost always; only further than SHOW.edge from an edge); the stare-down after the referee parts
 // them lasts `ticks`, circling at `throttle`, then "come on!" and the charge; angry: it stands `look` steps (looking at
-// what it lost), backs up `back` steps and charges
-export const LUCHA = { crowd: { ticks: 40, turn: 14, chance: 0.45 }, stare: { ticks: 60, throttle: 0.55 }, angry: { look: 24, back: 24 } };
+// what it lost), backs up `back` steps and charges; its free arms strike for `blow` steps, then rise for as many
+export const LUCHA = { blow: 24, crowd: { ticks: 40, turn: 14, chance: 0.2, showy: 0.8 }, stare: { ticks: 60, throttle: 0.55 }, angry: { look: 24, back: 24 } };
 
 /**
  * What a robot looks like to its own brain at one step (src/arena/bout.js writes it): where it stands (x, z), the way it
@@ -279,6 +279,12 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
   let apart = 0;                                     // steps since they last touched
   // its lifting arm: a servo arm rather than a flipper plate (the flipper has its own tactic; the arm flexes, struggles, gets it up)
   const lifter = mine.arms.find(a => a.lifts && a.id !== 'flipper') ?? mine.arms.find(a => a.lifts);
+  // all its servo arms (not a flipper plate): they swing together when they are all its lifting arms, else in turn
+  const arms = hammers(mine), together = arms.length > 1 && mine.arms.every(a => !a.lifts || arms.includes(a));
+  let turn = 0;                                      // which of its arms swings now (in turn)
+  const free = arms.filter(a => !mine.claws.some(c => c.servo === a.index));   // its arms with no claw on them (a claw has its own tactics)
+  const HANDS = ['bonk', 'hunt', 'grab'];            // the tactics that work its arms themselves
+  let strikeUntil = -1;                              // its free arms come down until this step (a blow), then go up again for as long
   /** True when its build can do flourish `f`: a honk needs a horn, a flex a lifting arm, the others driven wheels. */
   const can = f => (f === 'honk' ? mine.horns > 0 : f === 'flex' ? !!lifter : mine.wheels > 0);
   const flourish = [...style.flair, ...FLAIR_ELSE].find(can) ?? '';   // its own flourish ('': none – no wheels, horn or arm)
@@ -448,12 +454,17 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
   /**
    * Swing its lifting arm all the way up and all the way down (wriggling free, struggling in a claw, flexing): it turns
    * at each end – a whole swing that does something (a flipper snaps, an arm bangs down), never a little twitch on the spot.
+   * Two arms swing together, or – with a flipper plate that must stay put – one whole swing each, in turn. (While it
+   * flips or pushes its free arms strike too: see think.)
    */
   function swing() {
     if (!lifter) return;
-    const j = m.me.arms[lifter.index];
-    if (stroke > 0 ? j.at <= 0.02 : j.at >= Math.min(j.floor, j.span) - 0.02) stroke = -stroke;
-    order.servo = lifter.index;
+    const arm = arms.length ? arms[turn % arms.length] : lifter, j = m.me.arms[arm.index];
+    if (stroke > 0 ? j.at <= 0.02 : j.at >= Math.min(j.floor, j.span) - 0.02) {
+      stroke = -stroke;
+      if (stroke > 0) turn++;                        // (a whole swing done: the next arm's turn)
+    }
+    order.servo = together ? -1 : (arms.length ? arms[turn % arms.length] : lifter).index;
     order.arm = stroke;
   }
 
@@ -527,7 +538,7 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
       }
       // the other robot went down, or it just knocked something off it: it plays to the crowd (lucha libre), away from the edges
       const big = (old.down && !sawDown) || knocked === tick;
-      if (big && tick >= showUntil && me.edge > SHOW.edge && flourish && rng.chance(LUCHA.crowd.chance + style.showy / 2)) toCrowd(tick, old.down ? 'down' : 'knock');
+      if (big && tick >= showUntil && me.edge > SHOW.edge && flourish && rng.chance(LUCHA.crowd.chance + style.showy * LUCHA.crowd.showy)) toCrowd(tick, old.down ? 'down' : 'knock');
       sawDown = old.down;
       // it won an exchange a moment ago: a showy brain shows off as soon as it is safe (else it lets the moment go)
       if (tick < won && tick >= showUntil && safe(me, tick)) {
@@ -603,6 +614,10 @@ export function createBrain(rng, style, mine, theirs, note = () => {}) {
           choose(tick);
           if (tactic === was) start(was, tick);                        // the same again: a fresh try
         }
+        // its other arms don't hang about while it flips or pushes: up and ready while they are apart, down on the other
+        // robot whenever they touch – a blow with every push (when the tactic isn't moving an arm itself this step)
+        if (me.touch && tick >= strikeUntil + LUCHA.blow) strikeUntil = tick + LUCHA.blow;   // (a whole blow down, a whole swing up: never a twitch)
+        if (free.length && !order.arm && !HANDS.includes(tactic)) armsTo(m, free, tick < strikeUntil ? Infinity : 0);
       }
       // the last word: near the edge, going out (forwards or backwards) – steer for the middle instead, unless it is
       // shoving the other robot right in front of it

@@ -206,6 +206,16 @@ export const BUILDS = {
     const robot = BUILDS.flipArm();
     return { ...robot, id: 'flip-claw', parts: [...robot.parts, { n: 8, part: 'claw', on: [6, 'end'], turn: 1 }], wires: [...robot.wires, { from: 3, to: 8 }] };
   },
+  /** The owner's fight build with a second arm on Heili's other ear (two arms and a flipper). */
+  flipArms: () => {
+    const robot = BUILDS.flipArm();
+    return { ...robot, id: 'flip-arms', parts: [...robot.parts, { n: 8, part: 'servo-disk', on: [2, 'right'], turn: 1 }, { n: 9, part: 'arm-short', on: [8, 'horn'], turn: 0 }], wires: [...robot.wires, { from: 3, to: 8 }] };
+  },
+  /** The ready 4-wheeler with an arm on each of Heili's ears and no flipper: two hammers. */
+  twoArms: () => {
+    const robot = BUILDS.flipArms();
+    return { ...robot, id: 'two-arms', parts: robot.parts.filter(p => p.part !== 'flipper'), wires: robot.wires.filter(w => w.to !== 4) };
+  },
   /** A box on four Hjól with a spinner on its front: its bar spins up and down in front of the robot. */
   spinnerBot: () => ({
     id: 'spinner-bot', v: 1, name: '',

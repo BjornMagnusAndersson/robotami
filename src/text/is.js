@@ -363,7 +363,7 @@ export const T = {
       'Járnjaxlinn', 'Eldingin', 'Vélaljónið', 'Kraftakötturinn', 'Neistinn mikli', 'Bangsinn sterki'],
     foeTitles: { kubbur: 'Kassinn ógurlegi', krabbi: 'Klípumeistarinn', flippi: 'Veltikóngurinn' }, // CHECK  "the terrible box", "the pinch master", "the flip king"
     // CHECK  little bubbles over a robot in the ring: a taunt, a near ring-out, its victory cheer, its bow after losing
-    bubbles: { taunt: 'Haha!', close: 'Úff!', cheer: 'Jei!', bow: 'Takk!', feint: 'Hehe!', comeon: 'Komdu!', pop: 'Náði!', ouch: 'Æ!', crowd: 'Sjáið mig!', angry: 'Grrr!', fired: 'Nú skal ég!' },   // (feint: it backs off, then charges and swerves; comeon: "come on!" – its rock before a charge; pop: "got it!" – it pulled out a plug)
+    bubbles: { taunt: 'Haha!', close: 'Úff!', cheer: 'Jei!', bow: 'Takk!', feint: 'Hehe!', comeon: 'Komdu!', pop: 'Náði!', ouch: 'Æ!', crowd: 'Sjáið mig!', angry: 'Grrr!', fired: 'Nú skal ég!', stare: 'Jæja…' },   // (feint: it backs off, then charges and swerves; comeon: "come on!" – its rock before a charge; pop: "got it!" – it pulled out a plug; ouch: it lost something; crowd: "look at me!" – it plays to the fans; angry: it charges back; fired: "now I'll show you!" – it lost the round before; stare: "well then…" – the stare-down)
     pick: 'Veldu andstæðing',                       // CHECK  the row of opponents after a bout (for screen readers): "pick an opponent"
     judges: 'Dómarar',                              // CHECK  the three robot judges raising their paddles (for screen readers): "judges"
     replay: 'Sjáðu aftur!',                         // CHECK  the best moment again in slow motion: on its frame, "see it again!"

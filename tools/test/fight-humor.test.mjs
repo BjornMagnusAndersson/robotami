@@ -101,7 +101,7 @@ test('a round\'s loser bows as the next countdown starts, before its face-off; t
   await fight.next();
   while (fight.bout.tick < BOUT.count) fight.step();
   const loser = 1 - winner, log = fight.bout.log.filter(e => e.robot === loser && e.kind === 'show');
-  assert.deepEqual(log.map(e => e.what), ['bow', 'faceoff'], 'the loser of round 1 bows, then swaggers');
+  assert.deepEqual(log.map(e => e.what), ['bow', 'fired', 'faceoff'], 'the loser of round 1 bows, then swaggers, fired up (lucha libre: the comeback)');
   assert.equal(log[0].tick, -BOUT.count, 'the bow starts the countdown');
   assert.ok(!fight.bout.log.some(e => e.robot === winner && e.what === 'bow'), 'the winner doesn\'t bow');
   fight.dispose();
