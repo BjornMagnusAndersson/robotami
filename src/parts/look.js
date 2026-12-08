@@ -1,9 +1,10 @@
 // @ts-check
 /* ---------------------------------------------------------------
    Look family (Skraut): parts that are for show – lights, a horn, an
-   antenna, a flag, a screen with eyes and other fun. They carry
-   nothing and move nothing; some use power. What they do in the test
-   hall (wobble, honk, look about) is only a picture: src/gfx/gadgets.js.
+   antenna, a flag, a screen with eyes, capes, masks and other fun. They
+   carry nothing and move nothing; some use power. What they do in the
+   test hall (wobble, honk, look about, swing) is only a picture:
+   src/gfx/gadgets.js (a cape's cloth: src/gfx/drape.js).
    --------------------------------------------------------------- */
 import { Group, Vector2, Vector3 } from 'three/webgpu';
 import { at, roundBox, box, cylinder, roundCylinder, ball, tyre, ring, rod, capsule, lathe, sheet, bolts, cog, cutout, drapeSheet } from '../gfx/shapes.js';
