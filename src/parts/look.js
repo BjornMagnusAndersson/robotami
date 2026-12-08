@@ -471,7 +471,7 @@ PARTS.add({
  * holes (or on the glass) are two big eyes of light – an eye screen's eyes (the mesh named 'eyeScreen', in the robot's
  * light colour, eyes() in src/gfx/paint.js): they blink, look the way the robot turns and make its personality's faces.
  */
-const MASK_EYES = { y: 0.68, w: 1.16, h: 0.44, scale: 1.5 };   // the eyes' picture: its middle's height on the face, its size (scaled up by `scale`)
+const MASK_EYES = { y: 0.68, w: 1.16, h: 0.44, scale: 1.3 };   // the eyes' picture: its middle's height on the face, its size (scaled up by `scale`)
 
 /** A mask's eyes of light, `y` out from its socket (facing +Y, the picture's top towards −Z). */
 function maskEyes(look, y) {
@@ -487,7 +487,7 @@ function maskEyes(look, y) {
 const mirrored = half => [...half, ...half.slice(1, -1).reverse().map(([x, up]) => [-x, up])];
 
 /** The eye holes of a mask: [x, up, r] each. */
-const EYE_HOLES = [[0.44, MASK_EYES.y, 0.27], [-0.44, MASK_EYES.y, 0.27]];
+const EYE_HOLES = [[0.38, MASK_EYES.y, 0.3], [-0.38, MASK_EYES.y, 0.3]];
 
 /*
  * Augngríma (an eye mask): a band across the eyes, swept up at its tips, with metal rims round the eye holes and a fat
@@ -502,7 +502,7 @@ const KNOT = [1.45, 0.2, 0.72];             // the knot: x, out, up
 function bandShapes(paint) {
   const g = new Group();
   g.add(at(cutout(BAND, EYE_HOLES, 0.2, paint.main, 0.07), 0, 0.06, 0));
-  for (const [x, up] of EYE_HOLES) g.add(at(ring(0.27, 0.055, paint.metal, 14), x, 0.26, -up));
+  for (const [x, up] of EYE_HOLES) g.add(at(ring(0.3, 0.045, paint.metal, 14), x, 0.26, -up));
   g.add(at(ball(0.2, paint.metal, 14), KNOT[0], KNOT[1], -KNOT[2]));
   return g;
 }
@@ -543,9 +543,9 @@ function hoodShapes(paint) {
 /** The wrestler's mask's trim, all in paint.main (its build gives the stripe colour, or the metal, as that): ridge, brows, eye rims. */
 function hoodTrim(paint) {
   const g = new Group();
-  g.add(at(roundBox(0.3, 0.12, 1.25, paint.main, 0.05, 1), 0, 0.28, -0.42));             // the ridge, chin to brow (between the eyes)
-  for (const s of [1, -1]) g.add(at(roundBox(0.62, 0.12, 0.16, paint.main, 0.05, 1), s * 0.47, 0.28, -1.0, 0, s * 0.28, 0));   // brows
-  for (const [x, up] of EYE_HOLES) g.add(at(ring(0.27, 0.06, paint.main, 12), x, 0.27, -up));
+  g.add(at(roundBox(0.14, 0.12, 1.25, paint.main, 0.05, 1), 0, 0.28, -0.42));             // the ridge, chin to brow (between the eyes)
+  for (const s of [1, -1]) g.add(at(roundBox(0.62, 0.12, 0.16, paint.main, 0.05, 1), s * 0.42, 0.28, -1.03, 0, s * 0.28, 0));   // brows
+  for (const [x, up] of EYE_HOLES) g.add(at(ring(0.3, 0.05, paint.main, 12), x, 0.27, -up));
   return g;
 }
 

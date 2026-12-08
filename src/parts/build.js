@@ -31,10 +31,10 @@ import { bakeSkinned } from '../gfx/merge.js';
 import { LIGHTS } from '../gfx/eyeglow.js';
 import { cleanRobot, intoBody, placeParts, portAt, shapeMatrix } from './robot.js';
 import { portsOf } from './drive.js';
-import { leadBlocked, insideRobot } from './wires.js';
+import { leadBlocked, depthIn } from './wires.js';
 import { spacerLook, spacerShape } from './seat.js';
 import { gearCog } from './gear-look.js';
-import { CAPE, DRAPE, drapePoint } from '../gfx/drape.js';
+import { CAPE, BONES, DRAPE, setDrape } from '../gfx/drape.js';
 import { robotBox } from '../sim/robot.js';
 
 /**
@@ -169,12 +169,13 @@ export function disposeRobot(group) {
   group.traverse(o => { if (o.isMesh && o.userData.own) o.geometry.dispose(); o.skeleton?.dispose(); });
 }
 
-const down = new Vector3(), at = new Vector3(), hang = new Vector3(), into = new Matrix4();
+const down = new Vector3(), fall = new Vector3(), side = new Vector3(), at = new Vector3(), out = new Vector3(), into = new Matrix4();
 /**
- * How far out each cape of a built robot must hang to clear the robot and the floor, with the robot standing as built
- * (src/gfx/drape.js): the smallest push away from it (along the cloth's +Y, from DRAPE.out in DRAPE.steps up to
- * DRAPE.most) at which its hem, its edges and its middle stay out of every collider shape and above the floor. Written
- * into each cloth mesh's userData.swing as the push it hangs by.
+ * How each cape of a built robot drapes, with the robot standing as built (src/gfx/drape.js): its bones as a little rope
+ * held straight out from the collar, then let fall (straight down, a little out: DRAPE.out) and pushed out of the robot's collider shapes and
+ * up off the floor – across the cloth's whole width – again and again, each bone keeping its length. So a cape drapes
+ * over a battery box behind it and falls again past it. The way each bone ends up is told to the cape as its push
+ * (setDrape), and kept as its userData.pushes (the hall's spring pushes on from there).
  * @param {Built} built
  */
 function hangClear(built) {
@@ -184,22 +185,29 @@ function hangClear(built) {
   built.group.updateMatrixWorld(true);
   const floor = robotBox(built).lo[1] + DRAPE.floor;
   for (const cape of capes) {
-    const { length, top, hem } = cape.userData.drape, place = cape.matrixWorld;
+    const { length, top, hem } = cape.userData.size, place = cape.matrixWorld, bone = length / BONES;
     down.set(0, -1, 0).transformDirection(into.copy(place).invert());                     // straight down, in the cape's own space
-    /** True when the cape hangs clear of everything, pushed out this far. */
-    const clear = push => {
-      hang.copy(down).add(at.set(0, push, 0)).normalize();
-      for (const u of [0.45, 0.6, 0.75, 0.9, 1]) {
-        const half = (top + (hem - top) * u) / 2;
-        for (const x of [-half, 0, half]) {
-          drapePoint(u, x, hang, length, at).applyMatrix4(place);
-          if (at.y < floor || insideRobot(built, at, DRAPE.room)) return false;
+    fall.set(0, DRAPE.out, -DRAPE.out).add(down).normalize().transformDirection(place);      // the way it falls: down, a little out and away from the collar (robot space)
+    side.setFromMatrixColumn(place, 0).normalize();                                        // across the cloth (robot space)
+    out.setFromMatrixColumn(place, 1).normalize();                                         // straight out from the collar (robot space)
+    const joints = [...Array(BONES + 1).keys()].map(k => new Vector3().setFromMatrixPosition(place).addScaledVector(out, k * bone));
+    for (let round = 0; round < DRAPE.rounds; round++) {
+      for (let k = 1; k <= BONES; k++) {
+        const joint = joints[k], half = (top + ((hem - top) * k) / BONES) / 2;
+        joint.addScaledVector(fall, DRAPE.pull * bone);
+        for (const x of [-half, 0, half]) {                                                 // out of the robot, its edges too
+          const deep = depthIn(built, at.copy(joint).addScaledVector(side, x), DRAPE.room, out);
+          if (deep > 0) joint.addScaledVector(out, deep);
         }
+        joint.y = Math.max(joint.y, floor);
+        joint.sub(joints[k - 1]).setLength(bone).add(joints[k - 1]);                       // the bone keeps its length
       }
-      return true;
-    };
-    let push = DRAPE.out;
-    while (push < DRAPE.most && !clear(push)) push += DRAPE.steps;
-    cape.traverse(o => { if (o.userData.swing) o.userData.swing.y = Math.min(push, DRAPE.most); });
+    }
+    // each bone's way, back in the cape's own space, as a push: the way = straight down + push (made a unit vector)
+    cape.userData.pushes = joints.slice(1).map((joint, k) => {
+      const way = joint.clone().sub(joints[k]).transformDirection(into);
+      return way.divideScalar(Math.max(DRAPE.level, way.dot(down))).sub(down);
+    });
+    setDrape(cape, cape.userData.pushes);
   }
 }

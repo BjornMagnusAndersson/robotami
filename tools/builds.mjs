@@ -299,6 +299,21 @@ export const BUILDS = {
     const robot = starterRobot();
     return { ...robot, id: 'armour-car', parts: [...robot.parts, { n: 7, part: 'armour-wedge', on: [1, 'front'], turn: 0 }] };
   },
+  /** The starter robot as a show wrestler: a Skikkja on Heili's back (it drapes over the battery box) and a Glímugríma on its face. */
+  wrestler: () => {
+    const robot = starterRobot();
+    return { ...robot, id: 'wrestler', parts: [...robot.parts, { n: 7, part: 'cape', on: [2, 'back'], turn: 0 }, { n: 8, part: 'mask-hood', on: [2, 'front'], turn: 0 }] };
+  },
+  /** The ready 4-wheeler in disguise: a Herðaslá on Heili's back and an Augngríma on its face, in the car's own colours. */
+  maskedCar: () => {
+    const car = BUILDS.car4(), paint = { main: 'onyx', metal: 'steel', stripe: { pattern: 'twin', color: 'ruby' } };
+    return { ...car, id: 'masked-car', parts: [...car.parts, { n: 10, part: 'cape-short', on: [2, 'back'], turn: 0, paint }, { n: 11, part: 'mask-band', on: [2, 'front'], turn: 0, paint }] };
+  },
+  /** A racer: the plate car with a Skyggni on Heili's face and a Skikkja on the plate's back (it trails right behind). */
+  racer: () => {
+    const car = BUILDS.plateCar();
+    return { ...car, id: 'racer', parts: [...car.parts, { n: 10, part: 'mask-visor', on: [5, 'front'], turn: 0 }, { n: 11, part: 'cape', on: [1, 'back'], turn: 0, paint: { main: 'sapphire', metal: 'steel', stripe: { pattern: 'racing', color: 'pearl' } } }] };
+  },
   /** The starter robot with a Kastari on its head (chapter 6's throwing arm): it throws over its own nose. */
   throwerCar: () => withThrowers('thrower-car', [[2, 'top', 0]]),
   /** Two Kastarar, one on each side of the car (on spacers, clear of its wheels): one press, two balls. */

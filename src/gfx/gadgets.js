@@ -10,6 +10,10 @@
        each leans back as the robot speeds up, forward as it brakes,
        out of a turn – and swings to rest. A spring of its own per
        antenna, fed by how the antenna's foot moves on the screen
+     - its capes (src/gfx/drape.js) trail behind as it drives, swing
+       as it starts, stops and turns, flutter the more the faster it
+       goes, and settle when it stands: a spring of their own too, fed
+       the same way by how the collar moves
      - its eye screens look the way the robot turns (and up or down
        as it climbs or falls): their meshes' userData.gaze, which the
        eyes material reads (eyes() in src/gfx/paint.js)
@@ -25,6 +29,7 @@ import { createRng } from '../core/rng.js';
 import { release } from './shapes.js';
 import { nozzleOn, pieceOf } from '../parts/build.js';
 import { createAir, createBubbles } from './puffs.js';
+import { CAPE, setDrape } from './drape.js';
 
 // puffs a second from one nozzle, how fast they set off (units/s) and how much each strays from the nozzle's way
 const AIR = { rate: 80, speed: 17, stray: 3 };
@@ -33,6 +38,10 @@ const SOAP = { rate: 5, speed: 2.6, stray: 1.3 };
 // how much the foot's speeding up leans it (radians per unit/s²), the most that counts (a jump back to the start pad
 // is no push) and the most it leans
 const SWAY = { stiff: 130, damp: 5, lean: 1.4, push: 60, most: 0.5 };
+// a cape's spring: how stiff and how damped it is (it swings about once a second and settles in two), how far it trails
+// for each unit/s the robot goes, how much a change of speed swings it (per unit/s²), the most it is pushed, the speed
+// (units/s) at which it flutters fully and how quickly its flutter follows (per second)
+const SWISH = { stiff: 40, damp: 7, trail: 0.09, lean: 0.1, most: 1.6, fast: 10, follow: 3 };
 // an eye screen's eyes: turning this fast (radians/s) or climbing this fast (units/s) they look all the way to the
 // side or up; how quickly they follow (per second)
 const GAZE = { turn: 1.6, climb: 5, follow: 8 };
@@ -61,6 +70,12 @@ export function createGadgets(built, jets) {
   const whips = built.parts.filter(p => p.def.sways).map(p => {
     const piece = pieceOf(built, p);
     return { piece, rest: piece.quaternion.clone(), was: new Vector3(), speed: new Vector3(), x: 0, z: 0, vx: 0, vz: 0, fresh: true };
+  });
+  // the capes: each one's cloth group, where its collar was and how fast it went, and its spring (how far it is pushed,
+  // and how fast) and flutter
+  const capes = [];
+  built.group.traverse(o => {
+    if (o.name === CAPE) capes.push({ cloth: o, was: new Vector3(), speed: new Vector3(), at: new Vector3(), v: new Vector3(), flutter: 0, fresh: true });
   });
   const horns = built.parts.filter(p => p.def.honks).map(p => pieceOf(built, p));
   const screens = built.lights.filter(mesh => mesh.name === 'eyeScreen'), main = built.bodies[0].node;
@@ -91,6 +106,30 @@ export function createGadgets(built, jets) {
     }
     whip.was.copy(foot);
     whip.fresh = false;
+  }
+
+  /**
+   * One frame of a cape's spring: it is pulled towards trailing behind the way its collar goes, a change of speed swings
+   * it the other way, and its flutter follows how fast it goes – all in the cloth's own space, for its paint to bend by.
+   */
+  function swish(cape, dt) {
+    const { cloth, at, v } = cape;
+    cloth.updateWorldMatrix(true, false);
+    foot.setFromMatrixPosition(cloth.matrixWorld);
+    if (!cape.fresh) {
+      shove.copy(foot).sub(cape.was).divideScalar(dt).sub(cape.speed);                // the change of speed this frame
+      cape.speed.add(shove);
+      shove.divideScalar(dt).clampLength(0, SWAY.push);
+      cloth.getWorldQuaternion(turn).invert();
+      shove.applyQuaternion(turn);
+      ahead.copy(cape.speed).applyQuaternion(turn).multiplyScalar(-SWISH.trail).clampLength(0, SWISH.most);   // where it trails to
+      v.addScaledVector(ahead.sub(at), SWISH.stiff * dt).addScaledVector(v, -SWISH.damp * dt).addScaledVector(shove, -SWISH.lean * dt);
+      at.addScaledVector(v, dt).clampLength(0, SWISH.most);
+      cape.flutter += (Math.min(1, cape.speed.length() / SWISH.fast) - cape.flutter) * Math.min(1, SWISH.follow * dt);
+      setDrape(cloth, cloth.userData.pushes, at, cape.flutter);
+    }
+    cape.was.copy(foot);
+    cape.fresh = false;
   }
 
   /** One frame of the eye screens: they look into the turn the robot makes, and up or down as it climbs or falls. */
@@ -133,12 +172,13 @@ export function createGadgets(built, jets) {
     honk() { honking = HONK.time; },
     /**
      * Every frame: the boosters that push blow air, the blowers with power blow bubbles, and all puffs live on; the
-     * antennas sway, the eye screens look about and a honking horn jumps.
+     * antennas sway, the capes swing, the eye screens look about and a honking horn jumps.
      */
     update(dt, gains) {
       const step = Math.min(dt, STEP);
       if (step > 0) {
         for (const whip of whips) sway(whip, step);
+        for (const cape of capes) swish(cape, step);
         if (screens.length) look(step);
         if (honking > 0) jump(step);
       }

@@ -163,6 +163,16 @@ export function insideRobot(built, point, pad = 0) {
 }
 
 /**
+ * How deep a point lies inside the robot's collider shapes padded by `pad` (0: clear of them all), with the way straight
+ * out of the nearest one written into `out` (a cape's cloth drapes over them: hangClear in src/parts/build.js).
+ * @param {Built} built
+ * @param {Vector3} point
+ * @param {number} pad
+ * @param {Vector3} out
+ */
+export const depthIn = (built, point, pad, out) => Math.max(0, pad - nearest(solids(built), point, pad, out));
+
+/**
  * True when a cable can't run straight out of a port (`end`: { pos, dir }) of a built robot: where it starts to bend,
  * just past its plug, it would lie in a part or closer to one than its own thickness – a part stands right in front –
  * or in a no-go place (a brain's face, a tool's working end: noGoZones).
