@@ -1,6 +1,6 @@
 /* Unit tests for the best moment again (src/gfx/replay.js), in Node: the clip holds the steps round the best moment
    (before and after it, from the ring of memory), a better moment later takes its place, a weaker one doesn't, a moment
-   right at the end is cut with what there is, and the clip draws the robots' nodes where they were (in between steps
+   right at the end is cut with what there is, the moment that decided a round is taken out afterwards, and the clip draws the robots' nodes where they were (in between steps
    too). The bout itself stays the same with it: tools/test/fight-counters.test.mjs ("the show is only a picture"). */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -69,4 +69,17 @@ test('a next round of the same fight keeps the best moment so far: a weaker mome
   replay.mark(120, 3);
   replay.cut();
   assert.deepEqual([replay.clip.score, replay.focus(replay.clip.at, 0, new Vector3()).x], [3, 1120], 'a better one in round 2 takes its place');
+});
+
+test('the moment that decided a round can be taken out afterwards – from anywhere in the round, whatever was marked better', () => {
+  const counts = [2, 1], replay = createReplay(3);
+  replay.start(counts);
+  for (let t = 0; t <= 2000; t++) {
+    replay.note(t, posesAt(t, counts));
+    if (t === 1900) replay.mark(t, 4);                  // (a better-scored moment late in the round)
+  }
+  replay.take(300);                                     // (the round was decided by what happened at step 300)
+  const { clip } = replay, at = new Vector3();
+  assert.equal(clip.frames, REPLAY.before + REPLAY.after + 1, 'the steps round it are all still there');
+  assert.equal(replay.focus(clip.at, 0, at).x, 300, 'the clip is that moment, not the marked one');
 });

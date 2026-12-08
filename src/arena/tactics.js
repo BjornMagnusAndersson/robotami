@@ -33,6 +33,16 @@
              it isn't coming on – and again
      dash    (boost slam) line it up from afar, back up a little
              (its tell), then boost and ram it
+     bonk    (the arm as a hammer, FIGHTS.md §2.4) its servo arms that
+             lift – not a flipper plate – go all the way up (its tell)
+             while it closes in, and once the other robot is under
+             them come down hard on its top: a knock there loosens
+             bolts, pops a plug, makes a brain dizzy (src/arena/
+             effects.js); up again, and again, a few times. Two arms
+             swing together (both hammers at once; a claw goes only
+             half way up – held high it tips its own robot; with a flipper
+             plate that must stay put, picked in turn step by step):
+             every arm he built does something
      hunt    (the cable hunt, FIGHTS.md §2: protect your cables) with a
              tool – a claw, a flipper, a spinner, a scoop – it picks
              the other robot's plug that faces it most (its eyes on
@@ -68,17 +78,20 @@ const BAIT = { closing: 3, far: 16, near: 5.5, lead: 0.25, side: 6, ticks: 40 };
 // comes down first), closes within `close` of it, squeezes for `squeeze` steps, lifts by `lift` (radians) once it holds,
 // swings it round until it is within `swing` radians of straight on to the edge, and gives up after `give` steps
 const GRAB = { drag: 0.6, open: 7, low: 1.5, close: 0.35, squeeze: 45, lift: 0.45, swing: 0.5, give: 420 };
-// a flip: the plate goes down within `lower` units (a ramp to the floor in front of it), fires once the other robot has
+// a flip: the plate goes down within `lower` units (a ramp to the floor in front of it; up again only beyond `keep` more), fires once the other robot has
 // driven up onto it (within `on` units of the plate's middle), re-arms for `rearm` steps, at most `shots` times, and it
 // gives up after `give` steps; it counts as done well when a snap tipped the other robot at least to `tipped` (its up);
 // facing a Brynja front (the other robot facing it at least `faces`) it scores `shielded` times as much
-const FLIP = { lower: 14, on: 0.5, rearm: 60, shots: 3, give: 420, tipped: 0.85, faces: 0.6, shielded: 0.5 };
+const FLIP = { lower: 14, keep: 2, on: 0.5, rearm: 60, shots: 3, give: 420, tipped: 0.85, faces: 0.6, shielded: 0.5 };
 // a spinner pass: aim `side` units beside it; after a hit back off for `away` steps – only with `room` units behind it
 // and the other robot not coming on (else it keeps pressing, the rotor on it); done after `passes`, gives up after `give`
 const SPIN = { side: 0.6, away: 30, room: 5, passes: 3, give: 480 };
 // a dash: from `near` to `far` units apart (middle to middle: touching is ≈ 5.5) it lines up this straight (cosine),
 // backs up for `rev` steps and rams for at most `ram`
 const DASH = { near: 7, far: 20, rev: 12, ram: 45, face: 0.97 };
+// a bonk: up (within `up` radians of straight up; an arm with a claw on only `claw` of the way from its floor place) and within `near` units (middle to middle), facing it at least `face`,
+// the arm comes down for `down` steps; at most `swings` blows, it gives up after `give` steps
+const BONK = { claw: 0.5, up: 0.1, near: 6.6, face: 0.85, down: 24, swings: 3, give: 360 };
 // a push's feint: started further than `far` units apart with the other robot facing it at least `faces`, it charges
 // straight at it until `near`, then swerves for `swerve` steps for a spot `wide` units beside it, and would rather come
 // from the side for `side` steps after (a flank)
@@ -202,6 +215,23 @@ function drag(m) {
 
 /** Robot sheet `s` can drive: it has driven wheels. @param {import('./read.js').Sheet} s */
 const drives = s => s.wheels > 0;
+
+/** Robot sheet `s`'s arms to bonk with: its servo arms that lift something and aren't a flipper plate. @param {import('./read.js').Sheet} s */
+export const hammers = s => s.arms.filter(a => a.lifts && a.id !== 'flipper');
+
+/**
+ * Hold the arm buttons so its arms `list` (of the sheet's arms) walk to `place`: all of them at once with the "every arm"
+ * button when they are all its lifting arms; else (a flipper plate must stay put) the arm picked changes every step, as
+ * quick fingers would – each of them walks there at half its speed.
+ * @param {Mind} m
+ * @param {{ index: number }[]} list
+ * @param {number} place
+ */
+export function armsTo(m, list, place) {
+  const all = m.mine.arms.every(a => !a.lifts || list.includes(a)), arm = all ? list[0] : list[m.tick % list.length];
+  armTo(m, arm.index, place);
+  if (all && list.length > 1 && m.order.arm) m.order.servo = -1;
+}
 
 /** Its first tool that still works to hunt a plug with (HUNTERS: the hardest hitter first), as it is now; or undefined. @param {Mind} m */
 const hunter = m => HUNTERS.map(kind => m.tool(kind)).find(t => t?.live);
@@ -385,8 +415,9 @@ export const TACTICS = [
         return;
       }
       if (plan.shots >= FLIP.shots || tick - plan.start > FLIP.give) { m.done = plan.tipped ? 'ok' : 'miss'; return; }
-      plan.busy = m.c.dist < FLIP.lower && (plan.lowered || !me.touch);
-      if (!plan.busy) { armTo(m, flipper.servo, 0); return; }
+      // (once down, the plate stays down until it fires or the other robot is well away: it doesn't flap at the edge of its reach)
+      plan.busy = plan.lowered ? m.c.dist < FLIP.lower + FLIP.keep : m.c.dist < FLIP.lower && !me.touch;
+      if (!plan.busy) { plan.lowered = false; armTo(m, flipper.servo, 0); return; }
       if (!plan.lowered) { plan.lowered = true; m.note({ kind: 'tell', what: 'plate' }); }
       armTo(m, flipper.servo, j.floor);
       if (j.at >= j.floor * 0.8 && tool.gap < FLIP.on) {
@@ -437,6 +468,38 @@ export const TACTICS = [
     },
   },
   {
+    id: 'bonk', family: 'hit', needs: mine => drives(mine) && hammers(mine).length > 0,
+    score: ({ c, me, mine, running, plan }) => (running === 'bonk' && plan.down !== undefined ? 2
+      : hammers(mine).every(a => me.fx.lost.includes(a.n)) ? 0 : 0.7 + 0.4 * ramp(c.dist, 12, 6)),
+    /**
+     * The arm all the way up (the tell) while it comes on; once the other robot is near and in front of it, the arm
+     * comes down on it hard; up again and the next blow. Done when it has landed its blows (a tool hit noted), given up
+     * when none landed.
+     */
+    act(m) {
+      const { me, plan, tick, c } = m, at = ahead(m), all = hammers(m.mine).filter(a => !me.fx.lost.includes(a.n));
+      if (!all.length) { m.done = 'miss'; return; }
+      const j = me.arms[all[0].index], arms = all;              // (every arm it has comes down: src/arena/tactics.js armsTo)
+      // (a claw is raised only half way: held high, its weight tips its own robot over – a Lóð wouldn't help then)
+      const top = arms.some(a => m.mine.claws.some(cl => cl.servo === a.index)) ? j.floor * BONK.claw : 0;
+      plan.start ??= tick; plan.swings ??= 0;
+      plan.busy = true;
+      if (me.hitAt > plan.start) plan.hit = true;
+      if (plan.down !== undefined) {                              // the blow: down on it, still pressing in
+        armsTo(m, arms, j.floor);
+        toward(m, at.x, at.z, 0.5);
+        if (tick - plan.down >= BONK.down) { plan.down = undefined; plan.swings++; }
+        return;
+      }
+      if (plan.swings >= BONK.swings || tick - plan.start > BONK.give) { m.done = plan.hit ? 'ok' : 'miss'; return; }
+      armsTo(m, arms, top);
+      toward(m, at.x, at.z, c.dist > BONK.near ? 1 : 0.4);
+      if (j.at > top + BONK.up) return;
+      if (!plan.raised) { plan.raised = true; m.note({ kind: 'tell', what: 'raise' }); }
+      if (c.dist < BONK.near && c.myFace > BONK.face) { plan.down = tick; m.note({ kind: 'act', what: 'bonk' }); }
+    },
+  },
+  {
     id: 'hunt', family: 'hit', needs: (mine, theirs) => drives(mine) && theirs.ports.length > 0 && [...mine.tools.values()].some(kind => HUNTERS.includes(kind)),
     // (when a plug faces it – the more, the better – not again soon after a hunt, the other robot not coming on, and no edge
     // near either of them: there a shove does more)
@@ -472,7 +535,7 @@ export const TACTICS = [
         if (plan.port >= 0) m.note({ kind: 'show', what: 'hunt', n: them.ports[plan.port].n, wire: them.ports[plan.port].wire });
       }
       const p = them.ports[plan.port], faces = p ? facing(m, p) : -1;
-      if (!tool || (plan.going && faces < HUNT.lost) || plan.tries >= HUNT.tries || tick - plan.start > HUNT.give) { m.done = 'miss'; return; }
+      if (!tool || !p || (plan.going && faces < HUNT.lost) || plan.tries >= HUNT.tries || tick - plan.start > HUNT.give) { m.done = 'miss'; return; }
       plan.busy = true;
       const claw = tool.kind === 'claw' ? m.mine.claws[0] : null, plate = tool.kind === 'flipper' ? m.mine.flippers[0] : null;
       if (claw?.servo >= 0) { order.servo = claw.servo; order.arm = tool.y < p.y - HUNT.high ? 1 : tool.y > p.y + HUNT.high ? -1 : 0; }

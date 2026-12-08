@@ -50,14 +50,26 @@
      light (nothing he built is ever lost) – or, lying on its back in
      the ring, the referee's crane comes down on its cable and sets it
      on its wheels – and bows in its own way ("Takk!").
+     What a fight does to a robot shows as it happens (src/arena/
+     effects.js): a piece knocked off falls and tumbles on the canvas
+     with a boing (a part bolted on too, not only a wheel or an arm), a
+     plug knocked or pulled out hangs out of its port with sparks and a
+     pop, a flat tyre hisses out a puff of air and looks squashed – the
+     robot it happened to says "Æ!", the other one "Náði!", and Hannes
+     calls it. In the corner (the next round) everything is whole again.
+     A round on points: the three robot judges raise their paddles
+     (src/ui/fight.js) and Hannes says why, in a few words.
      A moment after the bell the bout stops for the best moment again
-     (src/gfx/replay.js): his robot's best moment – pushing the other
-     out, tipping it over, a big shove – plays once in slow motion
+     (src/gfx/replay.js): when his robot won, the moment that decided
+     the last round – the push over the edge, the fall, or the judges'
+     best moment (src/arena/bout.js result.at) – and never another;
+     after a lost fight his robot's best moment – pushing the other
+     far, tipping it over, a big shove. It plays once in slow motion
      from the side, slowest round the moment itself, in a film frame
      (black bars, a winding-back badge); sparks and a clang as it
      happens again. After a lost bout it stops on the moment: the
-     camera flashes and it is a photo, "Næstum!" with a star – his
-     best push, never his robot losing. No moment of his: no replay.
+     camera flashes and it is a photo, "Næstum!" with a star – never
+     his robot losing. No moment of his: no replay.
      The first time his robot beats an opponent it wins that one's
      belt (src/arena/belts.js, saved at once): the lights go down, a
      podium rises out of the middle of the ring in a spotlight, his
@@ -133,9 +145,9 @@ import { T } from '../text/is.js';
 // steps after the bout is decided: confetti, the best moment again, the loser comes back, the banner and "Aftur!" (or the
 // winner photo first), Hannes's why
 const SHOW = { confetti: 30, replay: 50, back: 150, banner: 170, why: 300 };
-// his robot's moments worth seeing again: it pushed the other out, tipped it over, a shove (more for a harder one, up to
+// his robot's moments worth seeing again after a lost fight: it tipped the other over, a shove (more for a harder one, up to
 // one more at `hard` force), a push (scraping: still something to show after a lost bout)
-const MOMENT = { out: 4, flip: 3, shove: 1, hard: 8000, push: 0.5 };
+const MOMENT = { flip: 3, shove: 1, hard: 8000, push: 0.5 };
 // the best moment again: the clip plays at `slow` speed at the moment and `fast` from `near` steps away from it; the
 // camera looks from the corner of the ring on its side (up to `far` units away, but never nearer than `wall` units to the
 // ropes: inside them) and `high` over it, swinging round by `swing` radians as it plays – low, inside the ropes, so no rope
@@ -163,11 +175,15 @@ const ENTRANCE = { drops: [0.6, 3.3], fog: 0.5, fall: 0.45, high: 10, squash: 0.
 const TUNES = ['entrance', 'rival'];                // each corner's jingle (src/core/songs.js): his robot's, the other's
 // how long a face shows a moment (seconds): determined at the bell, happy after a shove or a taunt, happy through the
 // victory dance, proud or shy through the bow, pleased with its entrance; a face-off, a "come on", a feint and a popped plug (SHOWN)
-const MOOD_S = { bell: 2.5, shove: 1.5, taunt: 2, cheer: 4, bow: 2.5, entrance: 2, faceoff: 2, comeon: 1.5, feint: 1.5, pop: 2 };
+const MOOD_S = { bell: 2.5, shove: 1.5, taunt: 2, cheer: 4, bow: 2.5, entrance: 2, faceoff: 2, comeon: 1.5, feint: 1.5, pop: 2, crowd: 2, stare: 1.5, angry: 2, fired: 2.5 };
 const HEAD = 2.2;                                   // dizzy stars circle this high over a robot's main body
 const SLOW = { speed: 0.3, time: 1.2 };             // a robot going over: the bout plays at this speed for this long (seconds)
 // the icon of each of Hannes the announcer's calls (src/arena/show.js)
-const CALLS = { fightHello: 'boxing', annHello: 'boxing', annBang: 'bolt', annFlip: 'star', annUp: 'smile', annClose: 'warning', annCrane: 'boxing', annClinch: 'wheel', annPart: 'boxing' };
+const CALLS = { annTeeter: 'warning', fightHello: 'boxing', annHello: 'boxing', annBang: 'bolt', annFlip: 'star', annUp: 'smile', annClose: 'warning', annCrane: 'boxing', annClinch: 'wheel', annPart: 'boxing', annLoose: 'gear', annUnplug: 'unplug', annFlat: 'wheel' };
+// the judges' line for what the winner did best (src/arena/bout.js judge(): why) and its icon
+const JUDGES = { push: ['judgesPush', 'right'], ctrl: ['judgesCtrl', 'lean'], knock: ['judgesKnock', 'unplug'], middle: ['judgesMiddle', 'boxing'] };
+const JUDGES_HOLD = 180;                            // steps the judges' paddles and line hold the show before what comes after a round
+const FLAT = 0.86;                                  // a wheel with a flat tyre is drawn this much of its size (squashed)
 const UP = new Vector3(0, 1, 0);
 const plug = new Vector3();                         // (where a plug a robot is after is, for its eyes)
 const DOWN = 0.3;
@@ -188,10 +204,9 @@ const SWIG_CAM = { far: 10, turn: 0.55, high: 1.2, over: 0.6 };                 
 export async function createFight({ ring, physics, robotData, hannes, orbit, camera, pictures, prepare, level, calm, onBack, record, persist }) {
   /** A robot built for the ring (its cables on) with its gadgets and its character (its face, its moves), in the ring's scene. */
   function fighter(data) {
-    const built = buildRobot(data, RA.report), gadgets = createGadgets(built, []), key = characterOf(built.robot);
-    createWires(built);
+    const built = buildRobot(data, RA.report), gadgets = createGadgets(built, []), key = characterOf(built.robot), wires = createWires(built);
     ring.scene.add(built.group, gadgets.group);
-    return { built, gadgets, character: createCharacter(built, key, { free: true }), who: PERSONALITIES[key], face: key };
+    return { built, gadgets, wires, character: createCharacter(built, key, { free: true }), who: PERSONALITIES[key], face: key };
   }
   const mine = fighter(robotData);
   // his robot's own lights (they glow gold with its swig of oil) and the swig
@@ -284,8 +299,10 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
     quiet();
     ring.stage.crane(null);
     ui.result(null);
+    ui.judges(null);
     ui.again(false);
     show.slow = 0;
+    mend();
     sync(0);
   }
 
@@ -476,6 +493,12 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
       if (part) f.gadgets.glance(pieceOf(foe.built, part).getWorldPosition(plug));
     }
     if (e.move === 'honk') honk(i);
+    if (e.what === 'crowd') ring.fx.cheer(1, true);                            // (it plays to the fans: they jump and raise their signs)
+    if (e.what === 'angry' || e.what === 'fired') {                             // (steam out of its ears – and the crowd feels it)
+      const p = f.built.bodies[0].node.position;
+      ring.fx.steam({ x: p.x, y: p.y + 2, z: p.z });
+      play(e.what === 'fired' ? 'swell' : 'sizzle', 0.7);
+    }
   }
 
   /** Robot i honks: its horns jump, and the sound. */
@@ -518,7 +541,7 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
         roar();
         if (i === 1) replay.mark(bout.tick, MOMENT.flip);   // (his robot tipped it over)
       }
-      else if (e.kind === 'fx' && e.fx === 'unplug' && e.on && e.how === 'pull') ui.bubble(1 - i, 'pop');   // (the other robot's claw pulled its plug: "Náði!")
+      else if (e.kind === 'fx') hurt(i, e);
       else if (e.kind === 'crane') state.craned[i] = e.what === 'hook';
     }
   }
@@ -561,14 +584,18 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
         ring.fx.rope(Math.abs(s.x) > Math.abs(s.z) ? (s.x < 0 ? 2 : 3) : (s.z < 0 ? 0 : 1));
         const k = HALF / Math.max(Math.abs(s.x), Math.abs(s.z), 0.01);
         ring.fx.pop({ x: s.x * k, y: TOP + ROPES[1], z: s.z * k });
-        if (i === 1 && bout.result?.winner !== 1) replay.mark(bout.tick, MOMENT.out);   // (his robot pushed it out)
       }
       state.edges[i] = s.edge;
-      if (!bout.result && !state.hanging[i] && s.edge < ANNOUNCE.over && s.edge > -1) {
+      if (!bout.result && !state.hanging[i] && s.edge < ANNOUNCE.over && s.edge > -1) {   // (the teeter: a beat of slow motion – will it fall?)
         state.hanging[i] = true;
         ui.bubble(i, 'close');
         play('droop', 0.7);
-      } else if (state.hanging[i] && s.edge > ANNOUNCE.back) state.hanging[i] = false;
+        show.slow = Math.max(show.slow, SLOW.time);
+      } else if (state.hanging[i] && s.edge > ANNOUNCE.back) {                  // (it clawed its way back: the fans roar)
+        state.hanging[i] = false;
+        roar();
+        pair()[i].character.mood('happy', MOOD_S.shove);
+      }
     });
     if (bout.count !== state.counted) {                 // the referee's count: a note and Hannes says the number
       state.counted = bout.count;
@@ -580,7 +607,7 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
     const r = bout.result;
     if (!r) return;
     if (state.decided < 0) decided(r);
-    const since = bout.tick - state.decided;
+    const since = bout.tick - state.decided - (r.judges ? JUDGES_HOLD : 0);   // (on points the judges have their moment first)
     if (!rounds.over) {                                  // (one round of the fight: on to the corner break)
       if (since === ROUND.rest) rest();
       return;
@@ -591,11 +618,12 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
       ui.confetti();
     }
     if (since === SHOW.replay) {
-      replay.cut();
+      if (r.winner === 0) replay.take(r.at); else replay.cut();   // (his win: the moment that decided it; a loss: his best moment)
       if (replay.clip.frames >= AGAIN.least) begin('replay');
     }
     if (since === SHOW.back && !bout.craned[1 - r.winner]) {
       const [x, y, z] = bout.back(1 - r.winner);
+      mend();
       ring.fx.beam({ x, y, z });
       play('pop');
     }
@@ -626,6 +654,7 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
       ring.fx.cheer(0.5);
       play(r.winner === 0 ? 'chime' : 'droop', 0.6);
       if (r.winner === 0) hannes.say('info', 'roundWin', { icon: 'star' });
+      judged(r);
       return;
     }
     ui.phase('over', r.winner);
@@ -637,6 +666,18 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
       hannes.say('success', 'fightWin', { icon: 'trophy' });
     } else hannes.say('info', 'fightLose', { icon: 'smile' });
     persist();
+    judged(r);
+  }
+
+  /**
+   * A round decided on points (r.judges, src/arena/bout.js): the three judges raise their paddles and Hannes says why, in
+   * a few words – the last thing he says, so it is the line that stays (the show after it waits JUDGES_HOLD steps for it).
+   */
+  function judged(r) {
+    if (!r.judges) return;
+    const [key, icon] = JUDGES[r.judges.why], line = T.hannesSays[key].replace('{name}', plate(r.winner).name);
+    ui.judges(r.judges.paddles, line);
+    hannes.say('info', line, { icon });
   }
 
   const mid2 = new Vector3();
@@ -659,6 +700,7 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
 
   /** The banner after the bout (not after the winner photo: that said it), with "Aftur!" and the opponents' pictures beside it. */
   function banner(said = false) {
+    ui.judges(null);
     if (!said) ui.result(bout.result.winner === 0, bout.result.how);
     ui.foes(pictured, foe);
     ui.again(true);
@@ -686,6 +728,7 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
     show.moment = m;
     ring.fx.dizzy(0, null); ring.fx.dizzy(1, null);
     ui.big('');
+    ui.judges(null);
     pair().forEach((_, i) => ui.place(i, null, null));
     hum.set(0);
     if (kind === 'replay') {
@@ -698,7 +741,7 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
       if (side.lengthSq() < 0.5) side.set(0, 0, 1);
       if (side.x * focus.x + side.z * focus.z > 0) side.negate();
       orbit.controls.target.copy(focus);
-      ui.replay(true);
+      ui.replay(true, bout.result.winner === 0 ? bout.result.how : 'best');
       play('rewind', 0.8);
     } else {
       // the hop onto the podium starts from where each of his robot's pieces is now
@@ -897,7 +940,84 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
   }
 
   /** Draw both robots between the last two steps (alpha 0–1). */
-  function sync(alpha) { for (const bot of bout?.bots ?? []) bot.sync(alpha); }
+  function sync(alpha) {
+    for (const bot of bout?.bots ?? []) bot.sync(alpha);
+    fallen();
+  }
+
+  /**
+   * What a fight did to robot i shows (an effect began or ended, e: its 'fx' note – src/arena/effects.js): a piece
+   * rattling loose (small sparks, a rattle), coming off (a boing, the fans), a plug popped out (its cable hangs out of the
+   * port, sparks, a pop), a flat tyre (a hiss, a puff, the wheel squashed). The robot it happened to says "Æ!" (and looks
+   * at what it lost, or at its flat tyre) and the other one "Náði!" (it may taunt a moment later: src/arena/brain.js).
+   * @param {number} i
+   * @param {Record<string, any>} e
+   */
+  function hurt(i, e) {
+    const f = pair()[i], main = f.built.bodies[0].node.position;
+    if (e.fx === 'loose' && e.on) {
+      play('rattle', 0.7);
+      ring.fx.hit({ x: main.x, y: main.y + 1, z: main.z }, false);
+      return;
+    }
+    if (e.fx === 'loose' && e.parts) {
+      play('clunk', 0.9);
+      const n = e.piece.startsWith('part:') ? Number(e.piece.slice(5)) : 0, part = n && f.built.parts.find(p => p.n === n);
+      const lost = part ? pieceOf(f.built, part) : f.built.bodies.find(b => b.key === e.piece)?.node;
+      if (lost) f.gadgets.glance(lost.getWorldPosition(plug));              // (it looks at what it lost)
+    } else if (e.fx === 'unplug' && e.on) {
+      const k = f.wires.cables.findIndex((c, n) => n < f.wires.plugs && c.wires.includes(e.wire));
+      if (k >= 0) {
+        f.wires.plug(k, false);
+        ring.fx.hit(f.wires.plugPoint(k, plug), false);
+      }
+      play('pop');
+    } else if (e.fx === 'flat' && e.on) {
+      const wheel = f.built.bodies.find(b => b.key === e.key)?.node;
+      wheel?.scale.setScalar(FLAT);
+      if (wheel) {
+        ring.fx.steam(wheel.getWorldPosition(plug));
+        f.gadgets.glance(plug);                                             // (it looks at its flat tyre)
+      }
+      play('fizz', 0.8);
+    } else return;
+    ui.bubble(i, 'ouch');
+    ui.bubble(1 - i, 'pop');
+    f.character.mood('dizzy', MOOD_S.pop);
+    pair()[1 - i].character.mood('happy', MOOD_S.pop);
+    ring.fx.cheer(0.7);
+  }
+
+  const lying = new Map(), lie = new Matrix4(), into = new Matrix4(), at3 = new Vector3(), turn4 = new Quaternion(), ONE3 = new Vector3(1, 1, 1);
+  /**
+   * The parts knocked off a robot that were bolted on (src/sim/robot.js drop: a loose piece of their own, no body node of
+   * their own) are drawn where their pieces lie now: each part's shapes move with its piece (they sat on their body as
+   * the piece did when it came off). `lying` keeps where each sat, to put it back (mend).
+   */
+  function fallen() {
+    pair().forEach((f, i) => {
+      for (const d of bout?.bots[i].debris ?? []) {
+        const part = f.built.parts.find(p => p.n === d.n), piece = part && pieceOf(f.built, part);
+        if (!piece) continue;
+        if (!lying.has(piece)) lying.set(piece, piece.matrix.clone());
+        const t = d.body.translation(), r = d.body.rotation();
+        lie.compose(at3.set(t.x, t.y, t.z), turn4.set(r.x, r.y, r.z, r.w), ONE3);
+        piece.parent.updateWorldMatrix(true, false);
+        into.copy(piece.parent.matrixWorld).invert().multiply(lie).multiply(lying.get(piece));
+        into.decompose(piece.position, piece.quaternion, piece.scale);
+      }
+    });
+  }
+
+  /** Both robots whole again as drawn (a new round, or back in the corner): fallen parts back on, plugs in, tyres full. */
+  function mend() {
+    for (const [piece, was] of lying) was.decompose(piece.position, piece.quaternion, piece.scale);
+    lying.clear();
+    for (const f of pair()) {
+      for (let k = 0; k < f.wires.plugs; k++) f.wires.plug(k, true);
+      for (const b of f.built.bodies) b.node.scale.setScalar(1);
+    }
+  }
 
   /** The big words for this moment: 3, 2, 1, "Af stað!", or the knock-out count. */
   function words() {

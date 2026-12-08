@@ -24,7 +24,7 @@ import { robotByName, runBout, table, answeredName, SPIN_MOUNTS } from '../fight
 /** The build of his that each hint's picture stands for: a part that does well against what the opponent brought. */
 const HINT_BUILD = { weight: 'starter+lod', armour: 'starter+brynja', wheel: 'starter+wheels', bolt: 'strongArm' };
 /** The build of his that keeps being used for each answered trick. */
-const KEPT = { armour: 'starter+brynja', weight: 'starter+lod', both: 'starter+brynja+lod', wheels: 'starter+wheels', claw: 'starter' };
+const KEPT = { armour: 'starter+brynja', weight: 'starter+lod', both: 'starter+brynja+lod', wheels: 'starter+wheels', claw: 'starter', flipper: 'flipArm' };
 // Bouts per pair, set from the rates measured over 144 bouts each (SE = sqrt(p (1 − p) / n)), so that each bar is two or more
 // standard errors from the measured rate (with 16 bouts the bars were under one, and a change to any bout flipped a pair):
 // the build he keeps using wins 41–76 % against its answer (the most: four wheels against Kubbur's Brynja, 76 %), so no

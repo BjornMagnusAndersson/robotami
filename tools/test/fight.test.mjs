@@ -100,7 +100,7 @@ const CASES = [
   ['centre', 'flippi', 'kubbur', null], ['push', 'kubbur', 'starter', null], ['flank', 'kubbur', 'starter', null],
   ['bait', 'spinnerBot', 'kubbur', 'sidestep'], ['guard', 'flippi', 'krabbi', null], ['grab', 'starter', 'kubbur', 'close'],
   ['flip', 'flippi', 'kubbur', 'flip'], ['spin', 'spinnerBot', 'kubbur', 'pass'], ['dash', 'boosterCar', 'kubbur', 'dash'],
-  ['hunt', 'starter', 'flippi', null],
+  ['hunt', 'starter', 'flippi', null], ['bonk', 'flipArm', 'kubbur', 'bonk'],
 ];
 const natural = [];                                    // every effect event of those bouts (for the effects test)
 
@@ -109,7 +109,7 @@ test('every tactic is chosen and used in a real bout; a robot only tries what it
   for (const [id, a, b, move] of CASES) {
     const { builts, styles, names } = pair(a, b);
     let found = null;
-    for (let seed = 0; seed < 12 && !found; seed++) {
+    for (let seed = 0; seed < 24 && !found; seed++) {
       const r = await runBout(builts, styles, seed);
       natural.push(...r.bout.log.filter(e => e.kind === 'fx'));
       const chosen = r.bout.log.findIndex(e => e.robot === 0 && e.kind === 'tactic' && e.id === id);
@@ -120,7 +120,7 @@ test('every tactic is chosen and used in a real bout; a robot only tries what it
       }
       r.bout.dispose();
     }
-    assert.ok(found, `${a} chooses and uses ${id} against ${b} in one of 12 bouts`);
+    assert.ok(found, `${a} chooses and uses ${id} against ${b} in one of 24 bouts`);
     console.log(`  ${id.padEnd(6)} ${a} vs ${b}, seed ${found.seed}: ${found.lines.join(' · ')}`);
     assert.ok(found.tried[0].includes(id), `${id} is among what ${a} tries`);
   }

@@ -17,7 +17,8 @@
    --drag=dx,dy orbits the camera by dragging that many pixels;
    --zoom=N scrolls N steps closer (negative: further away);
    --name taps Hannes's name (it unfolds into its words; use with --start); --menu opens the grown-up menu (answering
-   its gate's sum); --gate holds the gear and leaves the gate's sum unanswered; --see=selector (last of all) scrolls
+   its gate's sum); --gate holds the gear and leaves the gate's sum unanswered; --until=selector waits (after --wait, up
+   to 3 minutes) until that element shows and --after=ms more (--ring --until="#fight .f-judges": the judges' paddles); --see=selector (last of all) scrolls
    that element into the middle of whatever it scrolls in (--menu --see="[data-setting=reportHome]": the report switch);
    --wires presses "Byrja" and then "Víra" (wiring mode: the robot as a hologram, its ports and cables);
    --do="#paintOpen;@380,400;[data-key=ruby]" taps things in order after the start, half a second apart: a CSS selector
@@ -191,6 +192,10 @@ try {
     if (flag('drop')) await page.mouse.up();
   }
   await page.waitForTimeout(Number(arg('wait', 4000)));
+  if (arg('until')) {                                    // then waits (up to 3 minutes) until that element shows, and `--after` ms more
+    await page.locator(arg('until')).first().waitFor({ state: 'visible', timeout: 180000 }).catch(() => console.log(`${arg('until')} never showed`));
+    await page.waitForTimeout(Number(arg('after', 0)));
+  }
   if (arg('swig')) {                                     // the ring: that many ms into his robot's n-th swig of oil
     const [ms, n = '1'] = arg('swig').split(':'), swigging = on => page.waitForFunction(v => (document.getElementById('fight')?.dataset.swig ?? '') === v, on ? '1' : '', { timeout: 120000, polling: 16 });
     for (let i = 1; i < Number(n); i++) await swigging(true).then(() => swigging(false));

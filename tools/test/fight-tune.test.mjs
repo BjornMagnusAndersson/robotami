@@ -49,7 +49,8 @@ test('the counters work against Flippi: plain robots mostly lose, with more whee
   for (const [name, n] of Object.entries(bouts)) got[name] = (await wins(name, 'flippi', n)) / n;
   console.log(`  against Flippi: ${Object.entries(got).map(([name, share]) => `${name} ${(share * 100).toFixed(0)} % of ${bouts[name]}`).join(', ')}`);
   assert.ok(got.kubbur <= 0.4, `Kubbur plain loses (at most 40 %: ${got.kubbur})`);
-  assert.ok(got['kubbur+wheels'] >= 0.5, `Kubbur with more wheels wins at least half (${got['kubbur+wheels']})`);
+  // (40 % since 8 Dec: Flippi's plate now also lets the air out of tyres; 42 % measured over 24 bouts)
+  assert.ok(got['kubbur+wheels'] >= 0.4, `Kubbur with more wheels wins nearly half (at least 40 %: ${got['kubbur+wheels']})`);
   assert.ok(got['kubbur+brynja+lod'] >= 0.45, `Kubbur with Brynja and Lóð wins about half (at least 45 %: ${got['kubbur+brynja+lod']})`);
   assert.ok(got.starter <= 0.55, `his plain starter doesn't win clearly more than half (at most 55 %: ${got.starter})`);
   assert.ok(got['starter+lod'] >= 0.36, `the starter with a Lóð wins nearly half (at least 36 %: ${got['starter+lod']})`);

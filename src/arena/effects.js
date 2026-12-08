@@ -13,6 +13,9 @@
               and falls away with everything on it – a real piece on
               the canvas; its wires go with it (a battery that falls
               off leaves its robot without power)
+     flat     a tool's knock on a driven wheel's tyre lets the air out
+              ("pfffsss"): it grips much less, so that side pushes less
+              and the robot pulls to the other side
      unplug   a hard knock right at a plug pops its wire out, and so
               does a claw closing with the plug in its mouth (it pulls
               it out): what it fed stops (the cable dangles)
@@ -71,6 +74,7 @@ export const W0 = 660;           // force units: the starter robot's weight (mas
 export const EFFECTS = {
   loose: { ticks: Infinity, tell: 30, undo: 'corner', look: 'rattle', sound: 'boing' },
   unplug: { ticks: Infinity, tell: 0, undo: 'corner', look: 'plug', sound: 'pop' },
+  flat: { ticks: Infinity, tell: 0, undo: 'corner', look: 'puff', sound: 'hiss' },
   dizzy: { ticks: 48, tell: 0, undo: 'self', look: 'stars', sound: 'bwoing' },
   hot: { ticks: 180, tell: 60, undo: 'self', look: 'steam', sound: 'whistle' },
   lifted: { ticks: 0, tell: 0, undo: 'self', look: 'whine', sound: 'whine' },
@@ -87,7 +91,8 @@ export const PUNCH = { spinner: 2, flipper: 1.5, claw: 1, scoop: 1, arm: 1.2 };
  * loose: a hit on a piece over `hold` adds (force − hold) / hold to its bolt stress (a bump with no tool only `bump` of
  *   that; a fight tool built for knocks holds `sturdy` times as much); at 1 it comes off – at most `most` pieces per
  *   robot in a bout; unplug: a hit of at least `force` within `r` units of a plug, or a claw closing (still more than
- *   `open` open) with a plug within `pull` units of its mouth's middle; dizzy: a hit of at least
+ *   `open` open) with a plug within `pull` units of its mouth's middle; flat: a hit of at least `force` by a tool of kind
+ *   `by` on a driven wheel – its tyre then grips `grip` times as much; dizzy: a hit of at least
  *   `force` on the brain, or the main body spinning faster than `spin` radians per second – then `calm` steps when it
  *   can't get dizzy again, and its motors run at `slow`; hot: steps of pushing at least `push` of full throttle while
  *   rolling slower than `speed` (units/s) against the other robot warm it by 1 (else it cools by `cool`), at `max` it
@@ -96,9 +101,10 @@ export const PUNCH = { spinner: 2, flipper: 1.5, claw: 1, scoop: 1, arm: 1.2 };
  *   the other robot for `ticks` steps while the claw closes holds it; a claw may grab again `again` steps after it let go.
  */
 export const FX = {
-  loose: { hold: 4, bump: 0.5, sturdy: { flipper: 2, spinner: 2, scoop: 2 }, most: 3 },
-  unplug: { force: 1.6, r: 0.6, pull: 0.9, open: 0.3 },
-  dizzy: { force: 6, spin: 12, calm: 120, slow: 0.3 },
+  loose: { hold: 3.8, bump: 0.5, sturdy: { flipper: 2, spinner: 2, scoop: 2 }, most: 3 },
+  unplug: { force: 1.1, r: 0.6, pull: 0.9, open: 0.3 },
+  flat: { force: 2.2, grip: 0.4, by: ['flipper', 'spinner', 'arm', 'claw', 'scoop'] },
+  dizzy: { force: 4, spin: 12, calm: 120, slow: 0.3 },
   hot: { push: 0.5, speed: 1, max: 300, cool: 0.5, after: 0.4 },
   lifted: { gap: 0.3, ticks: 18 },
   flipped: { up: 0.5, ticks: 30, right: 0.75 },
@@ -125,6 +131,7 @@ export function createEffects({ w, bots, builts, sheets, powers, owner, note }) 
     up: 0, air: 0, down: 0,                       // steps it has been lifted / flipped (or righted / down again)
     stress: new Map(), shaking: new Map(),        // what may come off (see looseOf) → bolt stress; coming off → the step it goes
     off: new Set(), lost: [], unplugged: [],      // the pieces that came off; the parts that went with them (numbers); wires pulled out (indices)
+    flat: [],                                     // the wheels (body keys) whose tyres went flat
     grip: null, gripAt: 0, touching: 0, freeAt: -Infinity,   // the claw's hold on the other robot: since, pinching for, let go at
   });
   const state = [fresh(), fresh()];
@@ -164,6 +171,7 @@ export function createEffects({ w, bots, builts, sheets, powers, owner, note }) 
         tell(i, 'loose', true, { piece, n, tell: EFFECTS.loose.tell });
       }
     }
+    if (kind && FX.flat.by.includes(kind) && f >= FX.flat.force && driven[i].some(d => d.key === key) && !s.flat.includes(key) && !s.off.has(key)) flat(i, key, n);
     const spot = f >= FX.unplug.force ? at() : null;
     if (spot) unplug(i, spot, FX.unplug.r, 'knock');
   }
@@ -188,6 +196,14 @@ export function createEffects({ w, bots, builts, sheets, powers, owner, note }) 
     replug(i);
     tell(i, 'unplug', true, { wire: best.wire, n: best.n, how });
     return true;
+  }
+
+  /** Robot i's driven wheel `key` (part n) gets a flat tyre: its tyre grips FX.flat.grip as much from now on (until it is put back in its corner: a new wheel). */
+  function flat(i, key, n) {
+    state[i].flat.push(key);
+    const body = bots[i].body(key);
+    for (let k = 0; k < body.numColliders(); k++) body.collider(k).setFriction(body.collider(k).friction() * FX.flat.grip);
+    tell(i, 'flat', true, { key, n });
   }
 
   /** Robot i gets dizzy (why: 'knock' or 'spin'), unless it was just dizzy. */

@@ -6,6 +6,9 @@
    – his robot's: a robot it pushed out through the ropes, one it
    tipped over, a big shove. When the best one so far is over (a
    moment after it), the steps round it are copied out into the clip.
+   The ring keeps a whole round, so the moment that decided it (the
+   push over the edge, the fall, the judges' best moment: src/arena/
+   bout.js result.at) can be taken out afterwards (take).
    After the bout the ring plays the clip once in slow motion
    (src/scenes/fight.js): placeAt(k) puts the robots' drawings where
    they were k steps into it.
@@ -17,14 +20,15 @@
    --------------------------------------------------------------- */
 import { Quaternion } from 'three/webgpu';
 
-// steps kept before and after a moment in its clip; the ring of memory holds this many steps (≥ before + after + 1)
-export const REPLAY = { before: 80, after: 40, keep: 128 };
+// steps kept before and after a moment in its clip; the ring of memory holds this many steps (a whole round: its countdown,
+// 30 s of fighting and the steps after it is decided)
+export const REPLAY = { before: 80, after: 40, keep: 2100 };
 
 const qa = new Quaternion(), qb = new Quaternion();
 
 /**
  * Make a replay memory for robots of at most `most` bodies together (both robots' body counts added up).
- * Returns { start(counts), round(), note(tick, poses), mark(tick, score), cut(), clip, placeAt(k, nodes), focus(k, robot, into) }:
+ * Returns { start(counts), round(), note(tick, poses), mark(tick, score), cut(), take(tick), clip, placeAt(k, nodes), focus(k, robot, into) }:
  * clip = { frames (0: nothing to replay), at (the moment's step in it), score }.
  * @param {number} most
  */
@@ -93,6 +97,15 @@ export function createReplay(most) {
     },
     /** The bout is over: a best moment still waiting for its steps after it is cut now, with what there is. */
     cut,
+    /**
+     * The clip becomes the moment at step `tick` of this round, whatever was marked (the moment that decided the round):
+     * its steps round it are cut out of the ring now.
+     * @param {number} tick
+     */
+    take(tick) {
+      pending = { tick, score: Infinity };
+      cut();
+    },
     /**
      * Draw the clip's step k (fractions are drawn in between): every body's node of both robots (nodes = [his robot's
      * nodes, the other's], in the order of built.bodies) where it was then.

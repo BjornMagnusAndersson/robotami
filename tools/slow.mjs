@@ -195,7 +195,7 @@ try {
   const opened = await page.waitForFunction(() => document.body.dataset.place === 'ring' && document.getElementById('veil').hidden, null, { timeout: RING_S * 1000, polling: 250 })
     .then(() => true, () => false);
   /** The ?fps line's frames a second, draw calls and tier now. */
-  const ringNow = async () => { const line = await speed(page), m = line.match(/ · (d+) fps .* (d+) draws/); return { fps: Number(m?.[1] ?? 0), draws: Number(m?.[2] ?? 0), tier: line.split(' · ')[1] }; };
+  const ringNow = async () => { const line = await speed(page), m = line.match(/ · (\d+) fps .* (\d+) draws/); return { fps: Number(m?.[1] ?? 0), draws: Number(m?.[2] ?? 0), tier: line.split(' · ')[1] }; };
   const during = [];
   while (opened && await page.locator('#fight').getAttribute('data-phase') === 'entrance' && during.length < 20) {
     await page.waitForTimeout(1000);
