@@ -10,12 +10,16 @@
    or a getting-up that nearly happened gets a small help
    (src/arena/help.js). He only watches.
    The steps, counted from 0 (60 a second, src/sim/world.js STEP):
-     'count'  3 s: the robots stand in their corners (3, 2, 1 …)
+     'count'  3 s: the robots stand in their corners (3, 2, 1 …) –
+              the one that lost the round before bows first, then
+              both swagger (the face-off: src/arena/brain.js) and
+              square up; at the bell both are set on their marks
      'fight'  at most 30 s: the brains drive
      'over'   someone won; the loser stops, the winner dances its
               victory dance (its personality's, src/parts/
               personality.js: a little block program, run as the
-              lab runs his programs – src/logic/run.js). A
+              lab runs his programs – src/logic/run.js), or – a round
+              that doesn't end the fight – flourishes a moment. A
               robot left lying on its side or back in the ring (it
               couldn't get up: it lost) is lifted by the referee's
               crane, turned onto its wheels and set down (D-119: a
@@ -62,7 +66,8 @@
    (a bout can be replayed), and another seed another bout.
    A bout can be one round of a fight (src/arena/fight-rounds.js): then
    `ends(winner)` says whether that winner's win ends the fight; when it
-   doesn't, the winner only cheers a little (no victory dance).
+   doesn't, the winner only cheers a little (its flourish, no victory
+   dance), and `bows` is the robot that lost the round before.
    A robot whose physics goes wild (NaN, flown off: RA-F02) is put
    back in its corner, whole.
    --------------------------------------------------------------- */
@@ -124,9 +129,10 @@ const UP = new Vector3(0, 1, 0), STILL = new Quaternion(), ZERO = { x: 0, y: 0, 
  * (src/arena/effects.js: effects.state[i] is what has happened to robot i now).
  * ends(winner) = whether robot `winner` winning this bout ends the whole fight (a round of a fight, src/arena/fight-rounds.js:
  * not always): only then does the winner dance its victory dance, otherwise it just cheers. A bout of its own always ends.
- * @param {{ physics: any, builts: Built[], styles?: string[], seed: number | string, report?: LogProblem, ends?: (winner: number) => boolean }} options
+ * bows = the robot that lost the round before (0, 1; −1: none): it bows as the countdown starts.
+ * @param {{ physics: any, builts: Built[], styles?: string[], seed: number | string, report?: LogProblem, ends?: (winner: number) => boolean, bows?: number }} options
  */
-export async function createBout({ physics, builts, styles = ['his', 'pushy'], seed, report = () => {}, ends = () => true }) {
+export async function createBout({ physics, builts, styles = ['his', 'pushy'], seed, report = () => {}, ends = () => true, bows = -1 }) {
   const w = await physics.createWorld(), { RAPIER, world } = w;
   w.addStatics(RING.statics);
   const rng = createRng(`bout:${seed}`);
@@ -150,8 +156,8 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
     const e = { tick: state.tick - BOUT.count, robot: i, ...event };
     log.push(e); events.push(e);
   };
-  const characters = builts.map(b => PERSONALITIES[characterOf(b.robot)]);   // who each robot is (its personality)
-  const brains = builts.map((_, i) => createBrain(createRng(`brain:${seed}:${i}`), leaned(STYLES[styles[i]], characters[i].lean), sheets[i], sheets[1 - i], e => note(i, e)));
+  const keys = builts.map(b => characterOf(b.robot)), characters = keys.map(k => PERSONALITIES[k]);   // who each robot is (its personality)
+  const brains = builts.map((_, i) => createBrain(createRng(`brain:${seed}:${i}`), leaned(STYLES[styles[i]], characters[i].lean, keys[i]), sheets[i], sheets[1 - i], e => note(i, e)));
   // each robot's victory dance: its personality's block program, run on its own physics as the lab runs his programs;
   // its notes go into the log ('beep') for the picture to play
   const dances = builts.map((_, i) => createRunner({
@@ -200,8 +206,9 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
   /** @type {import('./brain.js').Sight[]} */
   const sights = [0, 1].map(i => ({
     x: 0, z: 0, heading: 0, vx: 0, vz: 0, up: 1, edge: HALF, touch: false,
-    arms: limbs[i].joints.arm, claw: 0, tank: 1, hitAt: -Infinity, fx: effects.state[i],
+    arms: limbs[i].joints.arm, claw: 0, tank: 1, hitAt: -Infinity, parted: -Infinity, fx: effects.state[i],
     tools: tools[i].map(t => ({ kind: t.kind, n: t.n, x: 0, y: 0, z: 0, gap: FAR, live: true })),
+    ports: sheets[i].ports.map(p => ({ wire: p.wire, n: p.n, x: 0, y: 0, z: 0, live: true })),
   }));
   const spot = { x: 0, z: 0 }, at = new Vector3(), turn = new Quaternion(), place = new Vector3();
   /** The world point of `local` (in robot i's body `key`'s frame), written into `at`. */
@@ -214,7 +221,7 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
 
   /**
    * What robot i looks like now (written into sights[i]): where it stands, which way it faces, its speed, how upright,
-   * how open its claw is, its tank, and where its tools are and how far from the other robot.
+   * how open its claw is, its tank, where its tools are and how far from the other robot, and where its plugs are.
    */
   function look(i) {
     const s = sights[i], main = bots[i].main, r = main.rotation(), v = main.linvel();
@@ -233,6 +240,11 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
       seen.live = bots[i].gain(t.n) > 0 && !effects.gone(i, t.n);
       const near = world.projectPoint(p, true, undefined, undefined, undefined, undefined, theirs[i]);
       seen.gap = !near ? FAR : near.isInside ? 0 : Math.hypot(near.point.x - p.x, near.point.y - p.y, near.point.z - p.z);
+    });
+    sheets[i].ports.forEach((port, k) => {
+      const seen = s.ports[k], p = worldOf(i, port.key, port.at);
+      seen.x = p.x; seen.y = p.y; seen.z = p.z;
+      seen.live = effects.plugged(i, port.wire);
     });
     return s;
   }
@@ -275,7 +287,7 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
     result = { winner, how, tick: state.tick };
     state.count = 0;
     note(winner, { kind: 'won', how });
-    note(winner, { kind: 'show', what: 'cheer' });
+    note(winner, { kind: 'show', what: 'cheer', move: brains[winner].move });
     if (ends(winner)) dances[winner].start(characters[winner].victory, BOUT.dance.beat);
   }
 
@@ -332,11 +344,37 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
 
   /**
    * Robot i's buttons once the bout is over: the loser's bow once it is back on its wheels (set down by the crane, or
-   * back in its corner), and otherwise none (the winner's dance drives it itself).
+   * back in its corner); the winner of a round that didn't end the fight flourishes a moment; otherwise none (the
+   * winner's dance drives it itself).
    */
   function after(i) {
-    if (state.bow[i] >= 0 && state.tick - state.bow[i] <= SHOW.bow) return brains[i].bow(state.tick - state.bow[i]);
+    if (state.bow[i] >= 0 && state.tick - state.bow[i] <= SHOW.bow) return brains[i].bow(state.tick - state.bow[i], sights[i]);
+    const since = state.tick - result.tick;
+    if (i === result.winner && !dances[i].running && since < SHOW.flourish) return brains[i].cheer(since, sights[i]);
     return idle;
+  }
+
+  /**
+   * Robot i's buttons in the countdown, `before` steps before the fight (−BOUT.count … −1): the loser of the round before
+   * bows first; then the face-off (src/arena/brain.js).
+   */
+  function waiting(i, before) {
+    const t = before + BOUT.count;
+    if (i === bows && t < SHOW.bow) return brains[i].bow(t + 1, sights[i]);
+    return brains[i].faceOff(before, sights[i]);
+  }
+
+  /**
+   * The bell: both robots are set on their marks just as the bout began – whole, standing still, a full battery – so the
+   * face-off's swagger and a bow change nothing about how the fight starts (they end where they began, near enough
+   * not to be seen).
+   */
+  function lineUp() {
+    for (let i = 0; i < 2; i++) {
+      powers[i] = createPower(builts[i].robot);
+      renew(i, spots[i]);
+      look(i);
+    }
   }
 
   /** Pushing forward into the other robot counts a little for points. */
@@ -368,6 +406,7 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
       const turned = now.set(r.x, r.y, r.z, r.w).invert().premultiply(want.setFromAxisAngle(UP, s.heading));
       const low = bots[i].hoist(turned, ZERO);
       bots[i].hoist(STILL, { x: nx * Math.max(0, k), y: TOP + 0.05 + BOUT.part.drop - low, z: nz * Math.max(0, k) });
+      s.parted = state.tick - BOUT.count;
     }
     note(0, { kind: 'referee', what: 'part' });
   }
@@ -481,6 +520,7 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
         orders[i] = idle;
         if (result) orders[i] = after(i);
         else if (fightTick >= 0) orders[i] = brains[i].think(sights[i], sights[1 - i], fightTick);
+        else orders[i] = waiting(i, fightTick);
         press(i, orders[i]);
         if (result && dancing(i)) dances[i].step();                  // (after the buttons: the dance has the wheels and the arm)
         if (powers[i].step(bots[i].work)) bots[i].power(powers[i].gains);
@@ -506,6 +546,7 @@ export async function createBout({ physics, builts, styles = ['his', 'pushy'], s
       }
       announcer.step(state.tick, events, result ? [] : sights, hits.some(h => h.hard));
       state.tick++;
+      if (state.tick === BOUT.count) lineUp();                     // (the countdown is over: the bell)
       return hits;
     },
     /**

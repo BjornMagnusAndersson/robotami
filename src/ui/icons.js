@@ -158,6 +158,9 @@ export const ICONS = {
   // Brautasmiðja: a crate lifted over the hall's squares, with a short drop line under it (he moves the hall's things)
   cone: '<path d="M24 5l9.5 32h-19Z"/><rect class="f" x="8" y="37" width="32" height="6" rx="2"/><path class="thick" d="M19.5 21h9M17.5 29h13"/>',
   ramp: '<path d="M4 42h40"/><path class="f" d="M6 42l31-19.5V42Z"/><path class="thick" d="M37 22.5l5 3.5V42"/>',
+  // Brautasmiðja's throwing targets: a tub with a ball dropping into it; a glowing ring flat on the floor with a dot in its middle
+  bin: '<ellipse cx="24" cy="25" rx="14" ry="4.5"/><path class="f" d="M10 25l3.5 15q10.5 4.5 21 0L38 25"/><circle class="f" cx="24" cy="9" r="5"/><path d="M24 16.5v4" stroke-dasharray="1.5 2.5"/>',
+  ring: '<ellipse class="thick" cx="24" cy="35" rx="19" ry="8.5"/><ellipse cx="24" cy="35" rx="9" ry="3.8"/><circle class="f" cx="24" cy="8" r="5"/><path d="M24 15.5v9" stroke-dasharray="1.5 2.5"/>',
   wall: '<rect x="4" y="19" width="40" height="22" rx="3.5"/><path d="M4 30h40M17 19v11M31 19v11M10.5 30v11M24 30v11M37.5 30v11"/>',
   arrange: '<path d="M3 36l21-9 21 9-21 9Z"/><path d="M13.5 31.5l21 9M34.5 31.5l-21 9"/><path class="f" d="M15 10.5l9-4.5 9 4.5v9.5l-9 4.5-9-4.5Z"/><path d="M24 27v3" stroke-dasharray="1.5 2.5"/>',
   // the hall back the way it was built: its squares with a round arrow over them
@@ -197,8 +200,8 @@ export const ICONS = {
   toolbox: '<path d="M17 13V9.5A2.5 2.5 0 0 1 19.5 7h9A2.5 2.5 0 0 1 31 9.5V13"/><rect x="4" y="13" width="40" height="29" rx="6"/><path d="M4 26h40"/><rect class="f" x="20" y="22" width="8" height="9" rx="2"/>',
   // skip to the next lesson: a fat arrow into a bar
   next: '<path class="f" d="M6 11l20 13L6 37Z"/><path class="f" d="M24 11l14 13-14 13Z"/><rect class="f" x="38" y="10" width="5" height="28" rx="2"/>',
-  // the ring: a platform seen from the front with its four posts and two ropes; a cup for the winner
-  ring: '<path class="f" d="M3 41l7-7h28l7 7Z"/><path d="M7 37V12M41 37V12M13 32V15M35 32V15"/><path d="M7 19l6-3h22l6 3M7 26l6-3h22l6 3"/><circle class="f" cx="7" cy="10" r="3"/><circle class="f" cx="41" cy="10" r="3"/>',
+  // the boxing ring: a platform seen from the front with its four posts and two ropes; a cup for the winner
+  boxing: '<path class="f" d="M3 41l7-7h28l7 7Z"/><path d="M7 37V12M41 37V12M13 32V15M35 32V15"/><path d="M7 19l6-3h22l6 3M7 26l6-3h22l6 3"/><circle class="f" cx="7" cy="10" r="3"/><circle class="f" cx="41" cy="10" r="3"/>',
   // a championship belt seen from the front (src/arena/belts.js): a strap bending round, a big round plate with a star
   // and a small plate each side; its colours come from the stylesheet (.belt-<opponent>: --strap, --plate, --jewel)
   belt: '<path class="f b-strap" d="M2 18.5q22 7 44 0v12q-22 7-44 0Z"/><circle class="f b-plate" cx="8.5" cy="25" r="4.6"/><circle class="f b-plate" cx="39.5" cy="25" r="4.6"/><circle class="f b-plate" cx="24" cy="25" r="13"/><path class="f b-jewel" d="M24 16.5l2.4 5.7 6.1.4-4.7 3.9 1.5 6L24 29.2l-5.3 3.3 1.5-6-4.7-3.9 6.1-.4Z"/>',

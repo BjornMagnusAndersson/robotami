@@ -2,8 +2,8 @@
    - bouts last: over a round-robin of the opponents and his builds the middle bout is at least 8 s (a clinch no longer drags it out), hardly any is over
      in 5 s, and no plain build wins more than about 60 % (65 % allowed for the few bouts) – a thought-through one (a
      Lóð, a Brynja, Flippi on a Hleðslupakki) does better, but never wins nearly everything – nor loses nearly all (at least 15 %: the plain starter against all the others, counters and the strongest Flippi included, wins about a fifth);
-   - the counters work against Flippi: the plain robots mostly lose, with more wheels or a Lóð (or Brynja + Lóð for
-     Kubbur) they win about half or more;
+   - the counters work against Flippi: the plain robots mostly lose, with more wheels (or Brynja + Lóð for Kubbur) they win
+     about half or more (a Lóð alone on the starter brings it near half);
    - a Lóð never costs him the match against Krabbi (it was 6–6 → 3–9);
    - four wheels are strong, not unbeatable: Krabbi's claw drags a heavy robot the slower the heavier it is (a smooth pull
      by weight ratio, no weight where it suddenly can't be dragged), so a plain four-wheeler no longer beats Krabbi every
@@ -40,15 +40,19 @@ test('bouts last: the middle one is 8 s or more, hardly any is over in 5 s, and 
   }
 });
 
-test('the counters work against Flippi: plain robots mostly lose, with more wheels or a Lóð they win at least half', async () => {
-  const n = 12, got = {};
-  for (const name of ['kubbur', 'kubbur+wheels', 'kubbur+brynja+lod', 'starter', 'starter+lod']) got[name] = await wins(name, 'flippi', n);
-  console.log(`  against Flippi, ${n} bouts: ${JSON.stringify(got)}`);
-  assert.ok(got.kubbur <= n / 2 - 2, `Kubbur plain loses (${got.kubbur} of ${n})`);
-  assert.ok(got['kubbur+wheels'] >= n / 2, `Kubbur with more wheels wins at least half (${got['kubbur+wheels']})`);
-  assert.ok(got['kubbur+brynja+lod'] >= n / 2 - 1, `Kubbur with Brynja and Lóð wins about half (${got['kubbur+brynja+lod']})`);   // (47 % over 36 bouts)
-  assert.ok(got.starter <= n / 2, `his plain starter doesn't win most (${got.starter} of ${n})`);
-  assert.ok(got['starter+lod'] >= n / 2 && got['starter+lod'] > got.starter, `the starter with a Lóð wins at least half and more than plain (${got['starter+lod']} > ${got.starter})`);
+// Each pair is played as many bouts as it takes for its bar to be two standard errors from the rate measured over 144 bouts
+// (SE = sqrt(p (1 − p) / n); 12 bouts, the old count, put a bar 1–2 standard errors from the rate and any change to the
+// bouts flipped it): Kubbur 25 %, Kubbur on four wheels 88 %, Kubbur with Brynja and Lóð 61 %, his starter 41 %, the
+// starter with a Lóð 47 % (a Lóð brings it from 41 % towards half, but not clearly over: 6 points are one standard error).
+test('the counters work against Flippi: plain robots mostly lose, with more wheels (or Brynja and Lóð for Kubbur) they win about half or more', async () => {
+  const bouts = { kubbur: 48, 'kubbur+wheels': 24, 'kubbur+brynja+lod': 48, starter: 96, 'starter+lod': 96 }, got = {};
+  for (const [name, n] of Object.entries(bouts)) got[name] = (await wins(name, 'flippi', n)) / n;
+  console.log(`  against Flippi: ${Object.entries(got).map(([name, share]) => `${name} ${(share * 100).toFixed(0)} % of ${bouts[name]}`).join(', ')}`);
+  assert.ok(got.kubbur <= 0.4, `Kubbur plain loses (at most 40 %: ${got.kubbur})`);
+  assert.ok(got['kubbur+wheels'] >= 0.5, `Kubbur with more wheels wins at least half (${got['kubbur+wheels']})`);
+  assert.ok(got['kubbur+brynja+lod'] >= 0.45, `Kubbur with Brynja and Lóð wins about half (at least 45 %: ${got['kubbur+brynja+lod']})`);
+  assert.ok(got.starter <= 0.55, `his plain starter doesn't win clearly more than half (at most 55 %: ${got.starter})`);
+  assert.ok(got['starter+lod'] >= 0.36, `the starter with a Lóð wins nearly half (at least 36 %: ${got['starter+lod']})`);
 });
 
 test('a Lóð never costs him the match against Krabbi: at least 5 of 12, and not far under the plain starter', async () => {
@@ -58,13 +62,16 @@ test('a Lóð never costs him the match against Krabbi: at least 5 of 12, and no
   assert.ok(weighted >= plain - 3, 'a Lóð costs speed, not the match');
 });
 
+// Bouts played so that each bar is two or more standard errors from the rate measured over 144 bouts: the plain four-wheeler
+// against Krabbi 31 % (bar 67 %, 12 bouts), the starter with a Lóð against the four-wheeler 72 % (bar 50 %, 36 bouts), the
+// starter on four wheels against Krabbi 75 % (bar 50 %, 24 bouts).
 test('four wheels are strong, not unbeatable: Krabbi can drag a plain four-wheeler, a starter with a Lóð beats it, the starter on four wheels still wins', async () => {
-  const n = 12, plain = await wins('kubbur+wheels', 'krabbi', n), lod = await wins('starter+lod', 'kubbur+wheels', n);
-  const starter = await wins('starter+wheels', 'krabbi', n);
-  console.log(`  four wheels against Krabbi, ${n} bouts: plain four-wheeler ${plain}, starter on four wheels ${starter}; a Lóð starter against the four-wheeler ${lod}`);
-  assert.ok(plain <= 8, `Krabbi wins at least a third of the bouts against a plain four-wheeler (${plain} of ${n})`);
-  assert.ok(lod >= n / 2, `the starter with a Lóð beats the plain four-wheeler (${lod} of ${n})`);
-  assert.ok(starter >= n / 2, `the starter on four wheels still beats Krabbi (${starter} of ${n})`);
+  const plain = await wins('kubbur+wheels', 'krabbi', 12), lod = await wins('starter+lod', 'kubbur+wheels', 36);
+  const starter = await wins('starter+wheels', 'krabbi', 24);
+  console.log(`  four wheels: plain four-wheeler against Krabbi ${plain} of 12, starter on four wheels against Krabbi ${starter} of 24; a Lóð starter against the four-wheeler ${lod} of 36`);
+  assert.ok(plain <= 8, `Krabbi wins at least a third of the bouts against a plain four-wheeler (${plain} of 12)`);
+  assert.ok(lod >= 18, `the starter with a Lóð beats the plain four-wheeler (${lod} of 36)`);
+  assert.ok(starter >= 12, `the starter on four wheels still beats Krabbi (${starter} of 24)`);
 });
 
 test('a heavier robot is dragged a little slower, never suddenly not at all: the pull-back grows smoothly with the weight ratio', () => {

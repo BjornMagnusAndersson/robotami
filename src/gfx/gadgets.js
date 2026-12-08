@@ -11,8 +11,9 @@
        out of a turn – and swings to rest. A spring of its own per
        antenna, fed by how the antenna's foot moves on the screen
      - its eye screens look the way the robot turns (and up or down
-       as it climbs or falls): their meshes' userData.gaze, which the
-       eyes material reads (eyes() in src/gfx/paint.js)
+       as it climbs or falls), or glance at a point (a plug it is after
+       in a fight): their meshes' userData.gaze, which the eyes
+       material reads (eyes() in src/gfx/paint.js)
      - its horns (parts that say `honks`) jump when honk() is called
    Purely a picture, with its own random numbers: it reads only where
    the robot is drawn, never touches the physics, and the physics
@@ -35,14 +36,15 @@ const SOAP = { rate: 5, speed: 2.6, stray: 1.3 };
 const SWAY = { stiff: 130, damp: 5, lean: 1.4, push: 60, most: 0.5 };
 // an eye screen's eyes: turning this fast (radians/s) or climbing this fast (units/s) they look all the way to the
 // side or up; how quickly they follow (per second)
-const GAZE = { turn: 1.6, climb: 5, follow: 8 };
+// a glance at a point: how long the eyes stay on it (s), and the angle (radians) at which they are all the way to the side or up
+const GAZE = { turn: 1.6, climb: 5, follow: 8, glance: 1.5, side: 0.9, up: 0.5 };
 const HONK = { time: 0.32, wide: 0.14, flat: 0.1, long: 0.22 };   // a honk's jump: how long (s), and how much the horn swells sideways, squashes and lunges
 const STEP = 1 / 20;                                     // a frame longer than this (a hitch) moves the springs no further
 let air = null, soap = null;                             // the two kinds of puff (made the first time a robot needs them)
 
 /**
  * The gadgets of a built robot. jets = its boosters (createBoosters().jets: nozzles with a `firing` flag).
- * Returns { group, horns, honk(), update(dt, gains), dispose() }: add group (the puffs) to the scene; update every
+ * Returns { group, horns, honk(), glance(point), update(dt, gains), dispose() }: add group (the puffs) to the scene; update every
  * frame, after the robot is drawn where it is (gains = how well each part works on its power: a Map of part number →
  * gain, or null for all fully); horns = how many horns it has, honk() makes them jump.
  * @param {Built} built
@@ -68,6 +70,8 @@ export function createGadgets(built, jets) {
   let honking = 0;                                       // seconds of the honk's jump left
   let heading = 0, height = 0, watching = false;         // where the robot faced and how high it was a frame ago (once watched)
   const gaze = { x: 0, y: 0 };                           // where the eye screens look now
+  const glanceAt = new Vector3();                        // the point they were told to glance at, and for how many more seconds
+  let glancing = 0;
 
   /**
    * One frame of an antenna's spring: its foot's change of speed pushes its tip the other way, the spring pulls it
@@ -93,14 +97,21 @@ export function createGadgets(built, jets) {
     whip.fresh = false;
   }
 
-  /** One frame of the eye screens: they look into the turn the robot makes, and up or down as it climbs or falls. */
+  /** One frame of the eye screens: they look at the point they glance at, else into the turn the robot makes and up or down as it climbs or falls. */
   function look(dt) {
     ahead.set(0, 0, 1).applyQuaternion(main.quaternion);
     const now = Math.atan2(ahead.x, ahead.z), turned = watching ? Math.atan2(Math.sin(now - heading), Math.cos(now - heading)) / dt : 0;
     const climbed = watching ? (main.position.y - height) / dt : 0, k = Math.min(1, GAZE.follow * dt);
     heading = now; height = main.position.y; watching = true;
-    gaze.x += (Math.max(-1, Math.min(1, turned / GAZE.turn)) - gaze.x) * k;
-    gaze.y += (Math.max(-1, Math.min(1, climbed / GAZE.climb)) - gaze.y) * k;
+    let x = turned / GAZE.turn, y = climbed / GAZE.climb;
+    if (glancing > 0) {                                  // (the point as the robot sees it: to its side is x, up is y, ahead is z)
+      glancing -= dt;
+      main.worldToLocal(shove.copy(glanceAt));
+      x = Math.atan2(shove.x, shove.z) / GAZE.side;
+      y = Math.atan2(shove.y, Math.hypot(shove.x, shove.z)) / GAZE.up;
+    }
+    gaze.x += (Math.max(-1, Math.min(1, x)) - gaze.x) * k;
+    gaze.y += (Math.max(-1, Math.min(1, y)) - gaze.y) * k;
     for (const screen of screens) screen.userData.gaze.set(gaze.x, gaze.y);
   }
 
@@ -129,6 +140,8 @@ export function createGadgets(built, jets) {
   return {
     group,
     horns: horns.length,
+    /** Glance: the eye screens look at this point in the world for a moment (and go back to following the robot's turns). */
+    glance(point) { glanceAt.copy(point); glancing = GAZE.glance; },
     /** Honk: the robot's horns jump (the sound is the caller's). */
     honk() { honking = HONK.time; },
     /**

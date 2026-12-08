@@ -26,11 +26,11 @@ import { buildRobot, disposeRobot } from '../../src/parts/build.js';
 import { ROSTER, FIRST_FOE } from '../../src/arena/roster.js';
 import { createBout, BOUT } from '../../src/arena/bout.js';
 import { TACTICS } from '../../src/arena/tactics.js';
-import { EFFECTS, W0 } from '../../src/arena/effects.js';
+import { EFFECTS, FX, W0 } from '../../src/arena/effects.js';
 import { RING, TOP, edgeOf } from '../../src/arena/ring.js';
 import { T } from '../../src/text/is.js';
 import { randomRobot } from '../fuzz.mjs';
-import { runBout, runFight, robotByName, describe, toolWorth, getsUp } from '../fight.mjs';
+import { runBout, runFight, robotByName, describe, toolWorth, getsUp, turnOver, DOWN } from '../fight.mjs';
 import { HELP, flipNudge, rightNudge } from '../../src/arena/help.js';
 import { addRobot } from '../../src/sim/robot.js';
 import { createLimbs } from '../../src/sim/limbs.js';
@@ -100,6 +100,7 @@ const CASES = [
   ['centre', 'flippi', 'kubbur', null], ['push', 'kubbur', 'starter', null], ['flank', 'kubbur', 'starter', null],
   ['bait', 'spinnerBot', 'kubbur', 'sidestep'], ['guard', 'flippi', 'krabbi', null], ['grab', 'starter', 'kubbur', 'close'],
   ['flip', 'flippi', 'kubbur', 'flip'], ['spin', 'spinnerBot', 'kubbur', 'pass'], ['dash', 'boosterCar', 'kubbur', 'dash'],
+  ['hunt', 'starter', 'flippi', null],
 ];
 const natural = [];                                    // every effect event of those bouts (for the effects test)
 
@@ -166,6 +167,10 @@ test('every effect fires and is undone: by itself, or when the robot is put back
   fx.hit(1, battery, 'main', 2 * W0, 'spinner', () => at);
   run(2);
   assert.ok(fx.state[1].unplugged.length === 1 && kubbur.gain(1) === 0, 'the plug is out: no power to its wheels');
+  // turned over onto its back (set up here, not left to a flipper's luck): it lies on its back – the knock-out count starts
+  turnOver(kubbur, ...DOWN.back);
+  run(FX.flipped.ticks + 5);
+  assert.ok(fx.state[1].flipped && told('flipped', true), 'flipped');
   // put back in its corner: whole again – the horn on, the wire in, nothing left over
   bout.back(1);
   run(2);
@@ -300,13 +305,17 @@ test('in bouts: the flip help finishes some flips of a lighter robot, never of a
 });
 
 test('getting up: a robot with arms pushes itself up off its back (helped when nearly up); one with nothing to push with is never helped', async () => {
-  const arms = await getsUp('tentacleClaw', 4), none = await getsUp('kubbur', 2);
-  console.log(`  tentacle claw: up ${arms.up} of ${arms.down} (${arms.helped} helped) ${JSON.stringify(arms.ways)}; Kubbur: up ${none.up} of ${none.down} (${none.helped} helped) ${JSON.stringify(none.ways)}`);
-  assert.ok(arms.ways.back.filter(m => m !== 'KO' && m !== 'out').length >= 3, 'the tentacle claw mostly gets up off its back before the count');
+  // (measured over 48 tries on its back: 21 got up before the count, 44 % ± 7 – "mostly" was luck over four tries; 48 tries and a
+  // bar of 14 (29 %, two standard errors under) say it gets up often, however the bouts shuffle)
+  // Kubbur rolls back onto its wheels on its own in about four tries of five (0.6 s: it tips over its roof parts), so a try that
+  // stays down comes now and then (12 of 96, about 1 in 8) – 48 tries see one every time (a miss: 1 in 500)
+  const arms = await getsUp('tentacleClaw', 48, ['back']), none = await getsUp('kubbur', 48, ['back']);
+  console.log(`  tentacle claw on its back: up ${arms.up} of ${arms.down} (${arms.helped} helped); Kubbur: up ${none.up} of ${none.down} (${none.helped} helped), stayed down ${none.ways.back.filter(m => m === 'KO').length} of ${none.ways.back.length}`);
+  assert.ok(arms.up >= 14, `the tentacle claw often gets up off its back before the count (${arms.up} of ${arms.down})`);
   assert.ok(arms.helped >= 1, 'with a little help now and then');
   assert.equal(none.helped, 0, 'Kubbur has nothing to push with: never helped');
   assert.ok(none.ways.back.some(m => m === 'KO'), 'and stays on its back at least once (the count)');
-  assert.deepEqual(await getsUp('tentacleClaw', 4), arms, 'the same every time');
+  assert.deepEqual(await getsUp('tentacleClaw', 6, ['back']), await getsUp('tentacleClaw', 6, ['back']), 'the same every time');
 });
 
 test('every robot gets a ring title of its own: the same id always the same one, the opponents their own (D-148); its name in the ring comes with a flavour from its personality, an unnamed robot is called by its personality (D-149); the save keeps the opponent he picked', async () => {

@@ -311,7 +311,7 @@ async function boot() {
     explain: () => {
       if (course.active) return course.explain();
       if (here === places.lab) return { level: 'info', key: 'labTip', icon: 'robot' };
-      if (here === places.ring) return { level: 'info', key: 'fightTip', icon: 'ring' };
+      if (here === places.ring) return { level: 'info', key: 'fightTip', icon: 'boxing' };
       if (here === places.theatre) return { level: 'info', key: 'theatreTip', icon: 'theatre' };
       if (here !== places.shop) return { level: 'info', key: 'driveTip', icon: 'wheel' };
       if (modes.now === 'build') return build.explain();
@@ -785,7 +785,7 @@ async function boot() {
     go('hall');
   });
   // Bardagi: to the ring (built in JavaScript: its words are T.fight's; hidden while a mode or a lesson is open, fight.css)
-  const ringButton = Object.assign(document.createElement('button'), { id: 'ringOpen', innerHTML: `${iconSvg('ring')}<span>${T.fight.open}</span>` });
+  const ringButton = Object.assign(document.createElement('button'), { id: 'ringOpen', innerHTML: `${iconSvg('boxing')}<span>${T.fight.open}</span>` });
   $('test').after(ringButton);
   ringButton.addEventListener('click', () => go('ring'));
   document.body.classList.add('ready');

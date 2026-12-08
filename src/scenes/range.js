@@ -133,9 +133,12 @@ function createTrail() {
 }
 
 /**
- * The throwing corner's pictures. layout = LAYOUT.throwing. Returns { group, hit(kind, i), trail, update(dt) }: hit makes
- * floor ring i ('ring') or bin i ('bin') flash with a fountain of sparkles; trail = the last throws' trail (createTrail);
- * update(dt) every frame (dt in seconds).
+ * The throwing corner's pictures. layout = LAYOUT.throwing. Returns { group, hit(kind, i), spare(entry), trail, update(dt) }:
+ * hit makes floor ring i ('ring') or bin i ('bin') flash with a fountain of sparkles; spare(entry) makes the picture of a
+ * bin or ring he may add in Brautasmiðja (a table entry of src/sim/arrange.js: its kind and target) and returns it – a
+ * group with its middle at its own origin, for the hall to put on a square – and gives it the next number of its kind
+ * (call them in the table's order: the same numbers as src/sim/arrange.js throwingFor); trail = the last throws' trail
+ * (createTrail); update(dt) every frame (dt in seconds).
  * @param {{ rack: any, rings: { at: number[], r: number }[], bins: { at: number[], r: number, h: number }[] }} layout
  */
 export function createRangeLooks({ rack, rings, bins }) {
@@ -145,25 +148,32 @@ export function createRangeLooks({ rack, rings, bins }) {
   const beacon = at(ball(0.42, glow(GOLD, 5), 20), rack.x - rack.width / 2 - 0.3, POLE + 0.3, rack.z[0] + 0.2);
   group.add(beacon);
 
-  /** A target that lights up: its flash (0–1) and a fountain of sparkles out of `from`. */
-  const target = from => {
+  /** A target that lights up: its flash (0–1) and a fountain of sparkles out of `from`, added to `into`. */
+  const target = (from, into = group) => {
     const flash = uniform(0);
     const sparks = createBurst({ at: from, count: 70, life: 1.4, stagger: 0.15, speed: 11, spread: 0.55, drag: 0.6, gravity: 14, size: [0.6, 0.12], colours: [GOLD, CYAN], glow: true });
-    group.add(sparks.sprite);
+    into.add(sparks.sprite);
     return { flash, sparks };
   };
-  const ringTargets = rings.map(({ at: [x, z], r }) => {
-    const t = target(new Vector3(x, 0.2, z)), gold = flashGlow(GOLD, 1.6, t.flash), cyan = flashGlow(CYAN, 1.4, t.flash);
+  /** A floor ring round (x, z) of `into`, r wide: its three glowing bands, lit by `flash` (the target's). */
+  const ringBands = (into, x, z, r, flash) => {
+    const gold = flashGlow(GOLD, 1.6, flash), cyan = flashGlow(CYAN, 1.4, flash);
     for (const [rIn, rOut, m] of [[r - 0.28, r, gold], [r * 0.55 - 0.14, r * 0.55, cyan], [0, 0.32, gold]]) {
       const band = at(flatRing(rIn, rOut, m, 64), x, 0.012, z);
       band.castShadow = band.receiveShadow = false;
-      group.add(band);
+      into.add(band);
     }
+  };
+  /** A bin's glowing rim ring round (x, z) of `into`, lit by `flash`. */
+  const binGlow = (into, x, z, { r, h }, flash) => into.add(at(ring(r - 0.05, 0.05, flashGlow(CYAN, 2, flash), 48), x, h + 0.1, z));
+  const ringTargets = rings.map(({ at: [x, z], r }) => {
+    const t = target(new Vector3(x, 0.2, z));
+    ringBands(group, x, z, r, t.flash);
     return t;
   });
   const binTargets = bins.map(({ at: [x, z], r, h }) => {
     const t = target(new Vector3(x, h, z));
-    group.add(at(ring(r - 0.05, 0.05, flashGlow(CYAN, 2, t.flash), 48), x, h + 0.1, z));
+    binGlow(group, x, z, { r, h }, t.flash);
     return t;
   });
   const all = { ring: ringTargets, bin: binTargets }, targets = [...ringTargets, ...binTargets];
@@ -173,6 +183,20 @@ export function createRangeLooks({ rack, rings, bins }) {
   return {
     group,
     trail,
+    /** The picture of a bin or ring he may add (see the top): made once, hidden until the hall puts it on a square. @param {{ kind: string, target: { r: number, h?: number } }} entry */
+    spare({ kind, target: size }) {
+      const look = new Group(), list = all[/** @type {'bin' | 'ring'} */ (kind)], { r, h = 0 } = size;
+      const t = target(new Vector3(0, kind === 'bin' ? h : 0.2, 0), look);
+      if (kind === 'ring') ringBands(look, 0, 0, r, t.flash);
+      else {
+        look.add(merged(binPieces({ at: [0, 0], r, h }, BIN_COATS[list.length % BIN_COATS.length])));
+        binGlow(look, 0, 0, { r, h }, t.flash);
+      }
+      list.push(t);
+      targets.push(t);
+      look.visible = false;
+      return look;
+    },
     /** A hit on floor ring i ('ring') or bin i ('bin'): it flashes and sparkles fly out of it. @param {'ring' | 'bin'} kind @param {number} i */
     hit(kind, i) {
       const t = all[kind][i];

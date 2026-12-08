@@ -481,10 +481,12 @@ const STATICS = staticShapes();
 
 // what he can add to the hall in Brautasmiðja (src/sim/arrange.js): crates, pins, beach balls and cones are spare loose toys
 // that wait out of the physics (how many of each: the most he can have – the hall's load decides how many it holds at
-// his quality tier), and a small ramp and a low wall are fixed shapes made when he adds one. A spare lies in the table of
+// his quality tier), a small ramp and a low wall are fixed shapes made when he adds one, and a bin (with the throwing corner's walls) or a floor ring
+// are throwing targets that count the balls that land in them like the corner's own. A spare lies in the table of
 // props after the hall's own, each one a prop of its own (new-crate-1 …)
 const SPARE_TOYS_OF = { crate: 20, pin: 20, ball: 8, cone: 20 };
-const SPARE_FIXED_OF = { ramp: 6, wall: 8 };
+const SPARE_FIXED_OF = { ramp: 6, wall: 8, bin: 4, ring: 6 };
+const SPARE_RING = { r: 2 };                       // the floor ring he adds: as wide as two squares across (the hall's own are 2.2–2.6 in radius)
 const WEDGE = { x: 0, width: 4, profile: [[3, 0], [-1.2, 1.2], [-1.8, 0]], side: 0x2a8cff, arrows: 0xffb020 };   // the small ramp he adds: a gentle way up, a short drop
 const LOW_WALL = [6, 1.2, 0.8];                    // the low wall he adds: long, low enough to drive over with big wheels, never over a robot's head
 const SPARE_HEIGHT = { crate: 1, pin: PINS.height / 2, ball: TOY.ball.shape.r, cone: 0.8 };   // how high each kind's middle stands on the floor
@@ -493,8 +495,12 @@ const SPARE_TOYS = Object.entries(SPARE_TOYS_OF).flatMap(([kind, count]) => Arra
 function spareProps() {
   let next = TOYS.length;
   const toys = Object.entries(SPARE_TOYS_OF).flatMap(([kind, count]) => Array.from({ length: count }, (_, k) => ({ id: `new-${kind}-${k + 1}`, kind, toys: [next++] })));
-  const shapes = { ramp: rampShapes(WEDGE), wall: [box(LOW_WALL, [0, LOW_WALL[1] / 2, 0])] };
-  return [...toys, ...Object.entries(SPARE_FIXED_OF).flatMap(([kind, count]) => Array.from({ length: count }, (_, k) => ({ id: `new-${kind}-${k + 1}`, kind, shapes: shapes[kind] })))];
+  // (a bin has the corner's walls and counts its balls; a ring is a mark on the floor with no body: the two are throwing targets)
+  const made = {
+    ramp: { shapes: rampShapes(WEDGE) }, wall: { shapes: [box(LOW_WALL, [0, LOW_WALL[1] / 2, 0])] },
+    bin: { shapes: binShapes([0, 0]), target: { r: BIN.r, h: BIN.h, wall: BIN.wall } }, ring: { target: SPARE_RING },
+  };
+  return [...toys, ...Object.entries(SPARE_FIXED_OF).flatMap(([kind, count]) => Array.from({ length: count }, (_, k) => ({ id: `new-${kind}-${k + 1}`, kind, ...made[kind] })))];
 }
 
 /** The places in TOYS of the toys of a kind. */
@@ -950,21 +956,28 @@ export async function createHall(renderer) {
   jump.add(jumpRamp);
   jump.position.set(jumpEntry.pivot[0], 0, jumpEntry.pivot[1]);
   scene.add(floor, hallRoom(), merged(lowWalls()), ramp(RAMP), jump);
-  // the ramps and low walls he can add (Brautasmiðja, part 2): a made-ready look for each one the table has, hidden until
-  // he adds it (they share one shape and one material each, so a hidden one costs nothing to draw)
+  // the ramps, low walls, bins and floor rings he can add (Brautasmiðja, part 2): a made-ready look for each one the table
+  // has, hidden until he adds it (a ramp or wall shares one shape and one material, so a hidden one costs nothing to draw;
+  // a bin or ring is the throwing corner's own look with its flash, src/scenes/range.js)
+  const range = createRangeLooks(LAYOUT.throwing);   // the ball rack, the bins and the floor rings
   const solid = new Map([['jump', jump]]);
   const kindLook = { ramp: ramp(WEDGE), wall: lowWallLook() };
-  for (const entry of table.filter(e => e.spare && e.shapes.length)) {
-    const group = new Group(), look = kindLook[entry.kind].clone();
-    look.position.set(-entry.pivot[0], 0, -entry.pivot[1]);
-    group.add(look);
-    group.visible = false;
+  for (const entry of table.filter(e => e.spare && !e.toys.length)) {
+    let group;
+    if (entry.target) group = range.spare(entry);
+    else {
+      group = new Group();
+      const look = kindLook[entry.kind].clone();
+      look.position.set(-entry.pivot[0], 0, -entry.pivot[1]);
+      group.add(look);
+      group.visible = false;
+    }
     solid.set(entry.id, group);
     scene.add(group);
   }
 
   /**
-   * Draw the pins' floor spots, the jump ramp or a ramp or wall he added (`id`; the other props are toys, drawn where the
+   * Draw the pins' floor spots, the jump ramp or a ramp, wall, bin or ring he added (`id`; the other props are toys, drawn where the
    * game puts them) with the prop's middle at centre ([x, z]), turned `turn` quarter turns, lifted `lift` units
    * (dragged) – or gone (shown false).
    */
@@ -1012,7 +1025,6 @@ export async function createHall(renderer) {
     at: new Vector3(BOWL[0], 0.4, BOWL[1]), count: 90, life: 1.6, stagger: 0.25, speed: 9, spread: 0.85, drag: 1.2, gravity: 6,
     size: [0.7, 0.15], colours: [0xffc247, 0xf4fbff], glow: true,
   });
-  const range = createRangeLooks(LAYOUT.throwing);   // the ball rack, the bins and the floor rings
   const ink = createInk();
   scene.add(toyLooks.group, goal.group, geysir.group, overload.group, lawnLooks.group, prize.sprite, range.group, createPlaygroundLooks(LAYOUT.playground), ink.mesh);
 

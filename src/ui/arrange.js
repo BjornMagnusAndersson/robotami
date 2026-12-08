@@ -14,7 +14,8 @@
    - take away: drag it onto the bin that shows while he drags, or
      the bin button by the prop he picked;
    - add: the tray at the bottom has a picture of each thing he can add (a
-     crate, a pin, a ball, a cone, a ramp, a low wall) – drag one onto a
+     crate, a pin, a ball, a cone, a ramp, a low wall, a bin and a ring that
+     count the balls thrown into them) – drag one onto a
      square, or tap it and then tap squares. When the hall is full (what the
      quality tier has room for: src/sim/arrange.js) the tray dims and Hannes
      says so once; taking something away makes room again;
@@ -52,7 +53,7 @@ const VIEW = { target: new Vector3(3, 3, 4), eye: new Vector3(0, 23, 13), lens: 
 const RIM = 0.5;                  // the glowing box on the floor reaches this far round the prop (units)
 const TINT = { picked: 0x3fd8ff, fits: 0x5dff8a, no: 0xff8a2a };   // the box on the floor: picked, a drop that fits, one that doesn't
 const NOWHERE = new Matrix4().makeScale(0, 0, 0);
-const TILES = ['crate', 'pin', 'ball', 'cone', 'ramp', 'wall'];   // the tray: what he can add, in this order
+const TILES = ['crate', 'pin', 'ball', 'cone', 'ramp', 'wall', 'bin', 'ring'];   // the tray: what he can add, in this order
 const MAP = 26;                   // a course's picture shows the hall from −MAP to MAP units each way
 
 /**

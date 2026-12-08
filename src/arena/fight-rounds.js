@@ -39,10 +39,14 @@ export async function createFight({ physics, builts, styles, seed, report }) {
   let result = null;
   let round = 1;
 
-  /** Make the round `round` ready: a winner who already has all the rounds but one would end the fight (so it dances). */
+  /**
+   * Make the round `round` ready: a winner who already has all the rounds but one would end the fight (so it dances);
+   * the loser of the round before bows as its countdown starts.
+   */
   const open = () => createBout({
     physics, builts, styles, report, seed: roundSeed(seed, round),
     ends: winner => wins[winner] + 1 >= ROUNDS.need,
+    bows: rounds.length ? 1 - rounds[rounds.length - 1].winner : -1,
   });
   let bout = await open();
 

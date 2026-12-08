@@ -318,8 +318,8 @@ export const T = {
     home: 'Raða aftur',                             // CHECK  "arrange again": the hall back the way it was built
     turn: 'Snúa',                                   // CHECK  "turn": a quarter turn for the thing he picked (screen readers)
     bin: 'Taka burt',                               // CHECK  "take away": the bin – the thing he picked or drags leaves the hall (screen readers)
-    // the tray of things he can add (screen readers): a crate, a pin, a ball, a cone, a ramp, a low wall
-    add: { crate: 'Kassi', pin: 'Keila', ball: 'Bolti', cone: 'Umferðarkeila', ramp: 'Skábraut', wall: 'Veggur' }, // CHECK
+    // the tray of things he can add (screen readers): a crate, a pin, a ball, a cone, a ramp, a low wall, a bin and a ring (balls thrown into them count)
+    add: { crate: 'Kassi', pin: 'Keila', ball: 'Bolti', cone: 'Umferðarkeila', ramp: 'Skábraut', wall: 'Veggur', bin: 'Karfa', ring: 'Hringur' }, // CHECK
     // his three courses (screen readers)
     courses: ['Braut 1', 'Braut 2', 'Braut 3'],     // CHECK  "course 1, 2, 3"
   },
@@ -333,7 +333,7 @@ export const T = {
     tactics: {
       centre: 'Miðjan', push: 'Ýta', flank: 'Hringsóla', bait: 'Nautabaninn', guard: 'Verja', grab: 'Grípa og draga',
       flip: 'Velta', spin: 'Snúðshögg', dash: 'Loftskellur',
-      edge: 'Brúnarvörn', right: 'Rétta sig', wriggle: 'Losna', rest: 'Hvíla', dizzy: 'Smá svimi', unstick: 'Losna', break: 'Aftur á bak', show: 'Sýna sig',
+      edge: 'Brúnarvörn', right: 'Rétta sig', wriggle: 'Losna', rest: 'Hvíla', dizzy: 'Smá svimi', unstick: 'Losna', break: 'Aftur á bak', show: 'Sýna sig', hunt: 'Víraveiðar',
     },
     // CHECK  what happened to a robot in the fight (src/arena/effects.js EFFECTS): "a part came loose", "a wire popped out",
     // "a little dizzy", "too hot", "wheels in the air", "upside down", "grabbed"
@@ -354,7 +354,7 @@ export const T = {
       'Járnjaxlinn', 'Eldingin', 'Vélaljónið', 'Kraftakötturinn', 'Neistinn mikli', 'Bangsinn sterki'],
     foeTitles: { kubbur: 'Kassinn ógurlegi', krabbi: 'Klípumeistarinn', flippi: 'Veltikóngurinn' }, // CHECK  "the terrible box", "the pinch master", "the flip king"
     // CHECK  little bubbles over a robot in the ring: a taunt, a near ring-out, its victory cheer, its bow after losing
-    bubbles: { taunt: 'Haha!', close: 'Úff!', cheer: 'Jei!', bow: 'Takk!', feint: 'Hehe!' },   // (feint: it backs off, then charges)
+    bubbles: { taunt: 'Haha!', close: 'Úff!', cheer: 'Jei!', bow: 'Takk!', feint: 'Hehe!', comeon: 'Komdu!', pop: 'Náði!' },   // (feint: it backs off, then charges and swerves; comeon: "come on!" – its rock before a charge; pop: "got it!" – it pulled out a plug)
     pick: 'Veldu andstæðing',                       // CHECK  the row of opponents after a bout (for screen readers): "pick an opponent"
     replay: 'Sjáðu aftur!',                         // CHECK  the best moment again in slow motion: on its frame, "see it again!"
     skip: 'Áfram',                                  // CHECK  a tap anywhere goes on past the replay or the photo (for screen readers): "onwards"
