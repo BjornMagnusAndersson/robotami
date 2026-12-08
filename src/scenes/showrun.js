@@ -138,9 +138,13 @@ export async function createShowRun({ theatre, physics, cast, camera, orbit, han
     }
   }
 
-  /** ▶ after the show: the same show again, from the start (the robots back on their marks behind the curtains). */
+  /**
+   * ▶ after the show: the same show again, from the start (the robots back on their marks behind the curtains). The
+   * buttons are told the new part at once, so the ▶ goes the moment it is tapped (a second tap can't restart it again).
+   */
   function again() {
     stage.restart();
+    ui.part(stage.clock.part);
     play('blip');
     startGlide();
   }
