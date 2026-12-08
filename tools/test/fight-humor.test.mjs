@@ -35,6 +35,10 @@ function pair(a, b) {
 }
 
 /** A robot that is only a brain: no wheels, no horn, no arm – nothing to show off with. */
+// bouts of the back-off test: measured over 500 bouts (node tools/fight.mjs --humor=200), losing a shove and backing off comes about once
+// in 11 bouts and the "come on!" rock once in 16, so 72 bouts expect about 6.6 and 4.5 of them – the least the test asks (2 and 1) is
+// about 2 standard errors under that (24 bouts missed it now and then)
+const BACKS = 72;
 const LUMP = { id: 'lump', v: 1, name: '', parts: [{ n: 1, part: 'brain' }], wires: [] };
 
 /** The show notes of a log (kind 'show'), as "robot what". */
@@ -134,7 +138,7 @@ test('taunts: after a won exchange a showy robot shows off a moment – away fro
 
 test('backing off to charge again: a robot losing a shove backs off and charges; with room, it rocks "come on!" first', async () => {
   const p = pair('starter', 'kubbur'), seen = { losing: 0, charged: 0, rocks: 0, rockThenPush: 0 };
-  for (let seed = 0; seed < 24; seed++) {
+  for (let seed = 0; seed < BACKS; seed++) {
     const { bout } = await runBout(p.builts, p.styles, seed);
     const end = bout.result.tick - BOUT.count;
     bout.log.forEach((e, k) => {
@@ -145,7 +149,7 @@ test('backing off to charge again: a robot losing a shove backs off and charges;
     });
     bout.dispose();
   }
-  console.log(`  24 bouts: ${JSON.stringify(seen)}`);
+  console.log(`  ${BACKS} bouts: ${JSON.stringify(seen)}`);
   assert.ok(seen.losing >= 2, `robots losing a shove back off (${seen.losing})`);
   assert.ok(seen.charged >= seen.losing * 0.8, `and charge again (${seen.charged} of ${seen.losing})`);
   assert.ok(seen.rocks >= 1 && seen.rockThenPush === seen.rocks, `the "come on!" rock happens, and a charge follows it (${seen.rockThenPush} of ${seen.rocks})`);

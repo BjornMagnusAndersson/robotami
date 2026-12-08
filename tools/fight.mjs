@@ -252,16 +252,17 @@ export const DOWN = { back: [new Vector3(1, 0, 0), Math.PI], side: [new Vector3(
 const LUMP = { id: 'lump', v: 1, name: '', parts: [{ n: 1, part: 'brain' }], wires: [] };   // a robot that can't move at all
 
 /**
- * Getting up by build: robot `name` turned over each way of DOWN (seeds 0 … n − 1, every other one the other way round)
+ * Getting up by build: robot `name` turned over each of `ways` (default: each way of DOWN; seeds 0 … n − 1, every other one the other way round)
  * in the middle of the ring, the other robot a lump that can't move. Returns { down, up, helped, ways: { back: […], … } }
  * – how many times it lay down, how many it got up before the knock-out (of those, helped by the getting-up help), and
  * per way a mark for each try: seconds to get up (+ 'h' helped), 'KO', 'out', or 'x' (it never lay down: it fell back
  * onto its wheels at once).
  */
-export async function getsUp(name, n) {
+export async function getsUp(name, n, ways = Object.keys(DOWN)) {
   const r = robotByName(name), built = buildRobot(r.data, () => {}), lump = buildRobot(LUMP, () => {});
   const out = { down: 0, up: 0, helped: 0, ways: {} };
-  for (const [way, [axis, angle]] of Object.entries(DOWN)) {
+  for (const way of ways) {
+    const [axis, angle] = DOWN[way];
     out.ways[way] = [];
     for (let seed = 0; seed < n; seed++) {
       const bout = await createBout({ physics, builts: [built, lump], styles: [r.style, 'his'], seed });

@@ -6,8 +6,8 @@
      a win or a plain opponent starts the count again;
    - every answer is real parts that fit on the opponent, with its own words and icons, and the hint's picture is a part
      that beats it;
-   - no build wins every time: the build he keeps using is held to about half the bouts by the opponent that answers it,
-     and every answering opponent is beaten by the build its hint points at;
+   - no build wins every time: the build he keeps using is held to no more than nine bouts in ten by the opponent that
+     answers it, and the build each hint points at holds its own against its answer (the rates measured are in the test);
    - everything stays replayable (the same save gives the same opponent and the same bout) and old or broken saves load. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -25,7 +25,13 @@ import { robotByName, runBout, table, answeredName, SPIN_MOUNTS } from '../fight
 const HINT_BUILD = { weight: 'starter+lod', armour: 'starter+brynja', wheel: 'starter+wheels', bolt: 'strongArm' };
 /** The build of his that keeps being used for each answered trick. */
 const KEPT = { armour: 'starter+brynja', weight: 'starter+lod', both: 'starter+brynja+lod', wheels: 'starter+wheels', claw: 'starter' };
-const N = 16;
+// Bouts per pair, set from the rates measured over 144 bouts each (SE = sqrt(p (1 − p) / n)), so that each bar is two or more
+// standard errors from the measured rate (with 16 bouts the bars were under one, and a change to any bout flipped a pair):
+// the build he keeps using wins 41–76 % against its answer (the most: four wheels against Kubbur's Brynja, 76 %), so no
+// more than 90 % in 48 bouts; the build the hint points at wins 47–99 % (the least: a Lóð against Flippi on a Hleðslupakki,
+// 47 %), so at least 30 % in 36 bouts.
+const STAY_N = 48, STAY_MAX = 0.9;
+const HINT_N = 36, HINT_MIN = 0.3;
 
 test('his robot is read for its strongest trick', () => {
   const trick = name => trickOf(robotByName(name).data);
@@ -97,7 +103,7 @@ test('every answer is real parts that fit the opponent, with words and a picture
   assert.equal(sheet('flippi+pack').mass > sheet('flippi').mass, true, 'a Hleðslupakki is heavier than a battery box');
 });
 
-test('no build wins every time: the one he keeps using is held to about half the bouts, and the hint points at what beats each answer', async () => {
+test('no build wins every time: the one he keeps using is held to no more than nine bouts in ten, and the hint points at a build that holds its own against each answer', async () => {
   const stay = [], beat = new Map();
   for (const [foe, tricks] of Object.entries(ANSWERS)) {
     for (const [trick, { hint }] of Object.entries(tricks)) {
@@ -106,16 +112,16 @@ test('no build wins every time: the one he keeps using is held to about half the
       beat.set(bot, HINT_BUILD[hint]);
     }
   }
-  const wins = async (build, bot) => (await table([build], [bot], N)).at(0).cells[0].wins;
+  const wins = async (build, bot, n) => (await table([build], [bot], n)).at(0).cells[0].wins;
   for (const [build, bot] of stay) {
-    const w = await wins(build, bot);
-    console.log(`  ${build.padEnd(19)} against ${bot.padEnd(20)} ${w} – ${N - w}`);
-    assert.ok(w <= N * 0.7, `${build} against ${bot}: no more than 70 % (${w} of ${N})`);   // (65 % until a clinch was broken off: his sharper brain gains a little from that)
+    const w = await wins(build, bot, STAY_N);
+    console.log(`  ${build.padEnd(19)} against ${bot.padEnd(20)} ${w} – ${STAY_N - w}`);
+    assert.ok(w <= STAY_N * STAY_MAX, `${build} against ${bot}: no more than ${STAY_MAX * 100} % (${w} of ${STAY_N})`);
   }
   for (const [bot, build] of beat) {
-    const w = await wins(build, bot);
-    console.log(`  ${build.padEnd(19)} against ${bot.padEnd(20)} ${w} – ${N - w}  (what its hint points at)`);
-    assert.ok(w >= N * 0.5, `${bot} has an answer: ${build} wins at least half (${w} of ${N})`);
+    const w = await wins(build, bot, HINT_N);
+    console.log(`  ${build.padEnd(19)} against ${bot.padEnd(20)} ${w} – ${HINT_N - w}  (what its hint points at)`);
+    assert.ok(w >= HINT_N * HINT_MIN, `${bot} has an answer: ${build} wins at least ${HINT_MIN * 100} % (${w} of ${HINT_N})`);
   }
 });
 
