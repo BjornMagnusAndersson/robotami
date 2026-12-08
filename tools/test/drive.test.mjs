@@ -4,6 +4,7 @@
    whatever he piles on it, a robot he has stopped never creeps on its own and falls asleep (B-066 left). */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { Quaternion, Vector3 } from 'three/webgpu';
 import { starterRig, turnBetween, apart } from './rig.mjs';
 import { LAYOUT } from '../../src/scenes/hall.js';
 import { STEP } from '../../src/sim/world.js';
@@ -149,6 +150,66 @@ test('a robot lying on its back or its nose lies still and falls asleep: the cla
 test('a robot asleep on its back wakes the moment he moves the claw or drives, as before', async () => {
   for (const wake of [s => s.bot.aim('6:fingerL', 0.5), s => s.bot.drive(1, 0)]) {
     const s = await layTipped(starterRobot(), Math.PI, 15);
+    assert.ok(s.bot.main.isSleeping(), 'it lies asleep');
+    wake(s);
+    s.still(0.2);
+    assert.ok(!s.bot.main.isSleeping(), 'and wakes for the button');
+    s.w.dispose();
+  }
+});
+
+/**
+ * Tip robot `data` over onto its side by `deg` degrees (about its own forward line, as when it topples off a ramp edge or a
+ * crate: not dropped from high up), just above the floor, and let it fall and settle for `seconds`. Returns the rig.
+ */
+async function layOnSide(data, deg, seconds) {
+  const s = await starterRig({ data });
+  s.bot.reset([0, 4, 0], 0.7, 0);
+  const bodies = s.built.bodies.map(b => s.bot.body(b.key));
+  const c = s.bot.main.translation(), mid = new Vector3(c.x, c.y, c.z);
+  const turn = new Quaternion().setFromAxisAngle(new Vector3(Math.sin(0.7), 0, Math.cos(0.7)), deg * Math.PI / 180);
+  const moved = bodies.map(b => {
+    const t = b.translation(), r = b.rotation();
+    return [new Vector3(t.x, t.y, t.z).sub(mid).applyQuaternion(turn).add(mid), turn.clone().multiply(new Quaternion(r.x, r.y, r.z, r.w))];
+  });
+  const lift = 1.3 - Math.min(...moved.map(([p]) => p.y));         // its lowest piece 1.3 above the floor
+  bodies.forEach((b, i) => { moved[i][0].y += lift; b.setTranslation(moved[i][0], true); b.setRotation(moved[i][1], true); });
+  s.still(seconds);
+  return s;
+}
+
+/** The fastest any piece of the rig's robot moves, and turns against the main body, over the next `seconds` (units and radians a second). */
+function shaking(s, seconds) {
+  const bodies = s.built.bodies.map(b => s.bot.body(b.key));
+  let move = 0, turn = 0;
+  for (let i = 0; i < seconds / STEP; i++) {
+    s.still(STEP);
+    const m = s.bot.main.angvel();
+    for (const b of bodies) {
+      const v = b.linvel(), a = b.angvel();
+      move = Math.max(move, Math.hypot(v.x, v.y, v.z));
+      turn = Math.max(turn, Math.hypot(a.x - m.x, a.y - m.y, a.z - m.z));
+    }
+  }
+  return { move, turn };
+}
+
+test('a robot tipped onto its side lies still like a toy and does not flop about: the claw fingers settle under its weight (B-090, owner 8 Dec)', async () => {
+  const cases = [['starter', starterRobot, 70], ['starter', starterRobot, -95], ['thrower car', BUILDS.throwerCar, 95], ['thrower car', BUILDS.throwerCar, 120],
+    ['pen car', BUILDS.penCar, -95], ['tentacle claw', BUILDS.tentacleClaw, -95], ['wheel on the head', BUILDS.wheelHead, 95], ['steady car', BUILDS.steadyCar, 95]];
+  const flopping = [];
+  for (const [name, make, deg] of cases) {
+    const s = await layOnSide(make(), deg, 8);
+    const { move, turn } = shaking(s, 3);
+    if (!s.bot.main.isSleeping() || move > 0.05 || turn > 0.3) flopping.push(`${name} ${deg}°: up to ${move.toFixed(2)} units/s, parts turning ${turn.toFixed(2)} rad/s, asleep ${s.bot.main.isSleeping()}`);
+    s.w.dispose();
+  }
+  assert.deepEqual(flopping, [], 'every tipped robot is quiet 8 s after it fell, and asleep');
+});
+
+test('a robot asleep on its side wakes for the claw and the arrow (the fix must not make it deaf)', async () => {
+  for (const wake of [s => s.bot.aim('6:fingerL', 0.5), s => s.bot.drive(1, 0)]) {
+    const s = await layOnSide(starterRobot(), 95, 8);
     assert.ok(s.bot.main.isSleeping(), 'it lies asleep');
     wake(s);
     s.still(0.2);

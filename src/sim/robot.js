@@ -123,6 +123,11 @@ const SPIN = { speed: 15, grip: 1000, force: 60, coast: 2 };
 // with a heavy tool on its end is hard for the solver: with the world's 4 rounds its springs gave way far past their
 // limits, so the bodies on bends get `rounds` more
 const BEND = { stiff: 1000, damp: 12, force: 800, rounds: 4 };
+// A claw finger (0.1) can have a robot of 5 or more lie on it, tipped over onto its side or back: that weight passes through
+// the finger between the floor and its stops, and with the world's 4 rounds the light finger never settles – it rattles at
+// 5–15 radians per second and shakes the whole robot like a fish on a deck (B-090 again, owner 8 Dec). Its body gets
+// `rounds` more, which settle it (and the robot falls asleep by itself); it grips and swings as before
+const FINGER = { rounds: 12 };
 // A hang (for a link of strength 1): its damper – the torque against each radian per second it swings, and the most it
 // pushes. Soft, so what hangs on it swings back below the hinge quickly when the arm above moves, and calms down in a
 // few swings
@@ -322,9 +327,9 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, pitch = 0, team =
     const t = new Vector3(), q = new Quaternion(), s = new Vector3();
     for (const e of list) {
       at.clone().multiply(e.b.frame).decompose(t, q, s);
-      const bend = !!e.b.joint && isBend(e.b.joint.link);
+      const rounds = e.b.joint && isBend(e.b.joint.link) ? BEND.rounds : e.b.joint?.link.joint === 'finger' ? FINGER.rounds : 0;
       e.body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(t.x, t.y, t.z).setRotation(q)
-        .setAdditionalSolverIterations(Math.max(heavy, bend ? BEND.rounds : 0)));
+        .setAdditionalSolverIterations(Math.max(heavy, rounds)));
       e.shapes = e.b.colliders.map(c => world.createCollider(colliderDesc(RAPIER, c).setCollisionGroups(groups), e.body));
     }
     wheels = []; servos = new Map(); spinners = []; lastDrive = null; stood = calm = 0; shifting = false; coasting = false; frozen = false; letGo.clear();
