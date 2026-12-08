@@ -184,7 +184,9 @@ try {
   // 3. the info line
   await holdGear(page);
   const info = await page.locator('#menuInfo').textContent();
-  ok([T.oldSafari, `${T.floats} ✓`, 'CPU ', T.draws, `${T.lostTimes} 1×`, '1366×1024 @2'].every(bit => info.includes(bit)), `the info line tells the device check what it needs (${info})`);
+  // the menu shows label and value as separate rows, so compare without spaces (its text runs "Datt út1×")
+  const flat = (info ?? '').replace(/\s+/g, ''), has = (/** @type {string} */ bit) => flat.includes(bit.replace(/\s+/g, ''));
+  ok([T.oldSafari, `${T.floats} ✓`, 'CPU', T.draws, `${T.lostTimes} 1×`, '1366×1024 @2'].every(has), `the info line tells the device check what it needs (${info})`);
   await page.context().close();
 
   // 4. a tier change while he drives (a quick page: WebGPU, starting at 'medium' with reflections; slowed down, it steps to 'low')
