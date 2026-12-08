@@ -329,11 +329,12 @@ export function monthView(book, day) {
   const most = [...new Set(Object.keys(counts).sort((a, b) => counts[b] - counts[a]).map(k => R.ideas[k].about))].slice(0, 2);
   /** The fixes with no hint on screen in these weeks. */
   const freeIn = ws => ws.reduce((n, w) => n + w.lines.reduce((s, l) => s + l.ep.filter(himself).length, 0), 0);
+  const finished = ep.filter(e => isLesson(e) && ofIdea(e));   // (lessons finished: no fix, but not a quiet month)
   const summary = claims.length ? [
     fill(R.mostly, { ideas: andList(most) }),
     ...(freeIn(weeks.slice(2)) > freeIn(weeks.slice(0, 2)) && freeIn(weeks.slice(2)) >= 2 ? [R.oftener] : []),
     ...(loops >= TRY_ON ? [R.tryOn] : []),
-  ] : [R.quietMonth];
+  ] : finished.length ? [fill(R.monthLessons, { stations: count(R.stations, finished.length), ideas: andList([...new Set(finished.map(e => small(R.ideas[e[0]].name)))]) })] : [R.quietMonth];
   /** The month's sum of fn(day line). */
   const sum = fn => weeks.reduce((n, w) => n + w.lines.reduce((s, l) => s + fn(l), 0), 0);
   const understood = [...new Set(ep.filter(himself).map(e => e[0]))].map(k => small(R.ideas[k].name));

@@ -164,6 +164,7 @@ export const IDEAS = {
   times: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
   perimeter: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
   pivot: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
+  flight: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
   throwPower: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
   divide: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
   lever: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },

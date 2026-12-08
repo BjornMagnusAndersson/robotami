@@ -77,7 +77,7 @@ const reload = /** @type {LessonStep} */ ({ say: 'reload', place: 'hall', allow:
 /** @type {LessonRecord[]} */
 export const KASTVELIN = [
   {
-    id: 'c6-first', chapter: 'kastvelin', tracks: ['P', 'M'], kind: 'experiment', band: 1, areas: [], minutes: 4, idea: 'gravity', icon: 'throw',
+    id: 'c6-first', chapter: 'kastvelin', tracks: ['P', 'M'], kind: 'experiment', band: 1, areas: [], minutes: 4, idea: 'flight', icon: 'throw',
     // a second ball lies by the robot's right side on the pad: after the throw it hops into the empty cup
     stage: { robot: 'example:thrower', toys: [{ kind: 'throwBall', at: [3, 11] }] },
     predict: { choose: ['straight', 'arc'], answer: 'arc', result: 'answer' },

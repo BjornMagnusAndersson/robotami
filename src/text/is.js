@@ -2147,6 +2147,8 @@ export const T = {
     mostly: 'Hann hefur mest lært um **{ideas}**.', // CHECK  "he has learned most about …"
     oftener: 'Hann lagar núna oftar sjálfur það sem fer úrskeiðis.', // CHECK  "he now more often fixes what goes wrong himself" (only when the later weeks show it)
     tryOn: 'Hann prófar sig áfram – smíðar, keyrir, breytir, keyrir aftur.', // CHECK  "he works by trying – builds, drives, changes, drives again"
+    monthLessons: 'Hann kláraði {stations} í námskortinu og vann með hugmyndirnar: {ideas}.', // CHECK  "he finished <n stations> on the course map and worked with the ideas: …" (a month of lessons and no fix of his own)
+    stations: ['{n} stöð', '{n} stöðvar'],          // CHECK  "n stations" of the course map (1 stöð, 2 stöðvar, 21 stöð)
     quietMonth: 'Leikurinn sá ekkert sem hann fann út þennan mánuð. Rólegur tími segir ekkert um getu.', // CHECK  "the game saw nothing he figured out this month; a quiet time says nothing about ability"
     areasTitle: 'Svið – augnablik á viku',          // CHECK  "areas – moments a week"
     areaLines: {
@@ -2204,6 +2206,7 @@ export const T = {
       loop: { name: 'Endurtekning', about: 'forritun', lesson: 'Aftur-kubburinn gerir sama verkið mörgum sinnum', then: '', ask: ['„Af hverju er forritið með Aftur styttra?“', 'Ef hann segir að Aftur geri sömu kubbana aftur hefur hann skilið það.'] }, // CHECK
       times: { name: 'Margföldun', about: 'stærðfræði', lesson: 'sama hoppið aftur og aftur er margföldun', then: '', ask: ['„Hvar lendir þú eftir þrjú hopp af tveimur?“', 'Ef hann telur 2, 4, 6 hefur hann skilið það.'] }, // CHECK
       perimeter: { name: 'Ummál', about: 'stærðfræði', lesson: 'leiðin hringinn í kringum form er allar hliðarnar lagðar saman', then: '', ask: ['„Hvað eru margir reitir hringinn um rétthyrninginn?“', 'Ef hann leggur saman allar fjórar hliðarnar hefur hann skilið það.'] }, // CHECK
+      flight: { name: 'Boginn á boltanum', about: 'eðlisfræði', lesson: 'bolti flýgur áfram og jörðin togar hann niður í boga', then: '', ask: ['„Af hverju flaug boltinn í boga?“', 'Ef hann segir að jörðin togi boltann niður hefur hann skilið það.'] }, // CHECK
       throwPower: { name: 'Sterkari rafhlaða', about: 'rafmagn', lesson: 'sterkari rafhlaða kastar boltanum lengra', then: '', ask: ['„Hvor kastaði lengra – og af hverju?“', 'Ef hann bendir á sterkari rafhlöðuna hefur hann skilið það.'] }, // CHECK
       divide: { name: 'Deiling', about: 'stærðfræði', lesson: 'að skipta jafnt er deiling', then: '', ask: ['„Hvað fær hver karfa marga bolta?“', 'Ef hann segir hvað kemur í hverja körfu hefur hann skilið það.'] }, // CHECK
       lever: { name: 'Vegasalt og jafnvægi', about: 'eðlisfræði', lesson: 'vegasalt er í jafnvægi þegar kassar × sæti er jafnt báðum megin', then: '', ask: ['„Hve marga kassa þurfti á sæti 2?“', 'Ef hann segir að færri kassar langt frá miðjunni vegi jafnt og fleiri nær hefur hann skilið það.'] }, // CHECK

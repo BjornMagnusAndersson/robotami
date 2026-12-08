@@ -120,7 +120,9 @@ writeFileSync(`${OUT}/browser-summary.txt`, `${summary.join('\n')}\n`);
 
 if (arg('evening')) {
   // free play after the lessons: into the test hall, drive about, and back to the workshop
-  if (await page.locator('#course:not([hidden])').count()) await page.click('#course .panel-x');   // (the map is open after the last Flott)
+  await page.locator('#course:not([hidden])').waitFor({ timeout: 8000 }).catch(() => {});
+  if (await page.locator('#course:not([hidden])').count()) await page.click('#course .panel-x');
+  await page.locator('#test').waitFor({ state: 'visible', timeout: 15000 });   // (the map is open after the last Flott)
   await page.click('#test');
   await page.waitForFunction(() => document.body.dataset.place === 'hall' && document.getElementById('veil').hidden, null, { timeout: 60000 });
   for (const [key, ms] of [['up', 2500], ['left', 900], ['up', 2000]]) await hold(key, ms);
