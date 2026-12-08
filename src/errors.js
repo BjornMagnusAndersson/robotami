@@ -81,6 +81,7 @@
   const ring = new Array(TRAIL).fill('');
   let next = 0;                 // the slot the next step goes into
   let last = { text: '', at: 0, n: 0 };     // the newest step: a tap on the same thing again only raises its ×n
+  /** Whole seconds since the page began. */
   const seconds = () => Math.round((root.performance ? root.performance.now() : 0) / 1000);
 
   /** Note one step he took (an id such as "build" or "lesson s2-servo 3"): anything but letters, digits and : . - _ space is dropped. */
