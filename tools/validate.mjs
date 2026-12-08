@@ -8,6 +8,7 @@ import { Box3, Euler, Matrix4, Quaternion, Raycaster, Vector3 } from 'three/webg
 import { buildRobot } from '../src/parts/build.js';
 import { glandsOf } from '../src/parts/registry.js';
 import { lookOf } from '../src/gfx/paint.js';
+import { CAPE } from '../src/gfx/drape.js';
 import { createWorld, STEP } from '../src/sim/world.js';
 import { addRobot, reachBelow } from '../src/sim/robot.js';
 import { wireRoutes, densify, insideRobot, offLimits, PORT_ZONE, PLUG } from '../src/parts/wires.js';
@@ -91,9 +92,18 @@ function shapeBox(s, m) {
 /** The matrix of a shape's pos and rot. */
 const placeOf = s => new Matrix4().compose(new Vector3(...(s.pos || [0, 0, 0])), new Quaternion().setFromEuler(new Euler(...(s.rot || [0, 0, 0]))), new Vector3(1, 1, 1));
 
-/** Colliders: together they cover about the same box as the mesh (so the part bumps where it looks solid). */
+/** The box round a part's solid meshes: all but a cape's cloth (the group named CAPE: a picture that has no physics shape). */
+function solidBox(root) {
+  const box = new Box3();
+  /** Add an object and everything under it, but no cape's cloth. */
+  const add = o => { if (o.name === CAPE) return; if (o.isMesh) box.union(new Box3().setFromObject(o, true)); else o.children.forEach(add); };
+  add(root);
+  return box;
+}
+
+/** Colliders: together they cover about the same box as the solid mesh (so the part bumps where it looks solid). */
 export function colliderFindings(def) {
-  const mesh = new Box3().setFromObject(meshOf(def), true), shapes = new Box3();
+  const mesh = solidBox(meshOf(def)), shapes = new Box3();
   for (const s of def.collider) shapes.union(shapeBox(s, placeOf(s)));
   for (const link of Object.values(def.links)) {
     const pivot = new Matrix4().makeTranslation(...link.pos);

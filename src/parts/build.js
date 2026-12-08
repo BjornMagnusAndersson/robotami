@@ -16,7 +16,9 @@
    a part by them (workshop/select.js) and copies of a part are made
    from them. The robot's lights stay meshes of their own (a place
    blinks and recolours them: gfx/eyeglow.js), and so does cloth (a
-   flag's material makes it wave: waving() in gfx/paint.js). Every part
+   flag's material makes it wave: waving() in gfx/paint.js; a cape's
+   hangs and swings: gfx/drape.js – built, each cape is told how far
+   out it must hang to clear the robot: hangClear). Every part
    is built knowing how many brain ports the robot uses (portsOf): the
    brain lights that many of its port lights. A part that sits on a
    spacer (src/parts/seat.js) has the spacer's shapes among its own and
@@ -29,9 +31,11 @@ import { bakeSkinned } from '../gfx/merge.js';
 import { LIGHTS } from '../gfx/eyeglow.js';
 import { cleanRobot, intoBody, placeParts, portAt, shapeMatrix } from './robot.js';
 import { portsOf } from './drive.js';
-import { leadBlocked } from './wires.js';
+import { leadBlocked, insideRobot } from './wires.js';
 import { spacerLook, spacerShape } from './seat.js';
 import { gearCog } from './gear-look.js';
+import { CAPE, DRAPE, drapePoint } from '../gfx/drape.js';
+import { robotBox } from '../sim/robot.js';
 
 /**
  * A placed part's meshes in its own paint, in its own space: what its build() makes, with a cog (src/parts/gear-look.js)
@@ -48,7 +52,7 @@ export function partMeshes(p, ports = 0) {
   return mesh;
 }
 
-const OWN = [...LIGHTS, 'cloth'];                     // the names of what stays a mesh of its own when a robot is glued together
+const OWN = [...LIGHTS, 'cloth', CAPE];                   // the names of what stays a mesh of its own when a robot is glued together
 
 /** True for a mesh that is (or is inside) something with one of these names. */
 const named = (mesh, names) => { for (let o = mesh; o; o = o.parent) if (names.includes(o.name)) return true; return false; };
@@ -130,6 +134,7 @@ export function buildRobot(data, report) {
   const built = { robot, group, parts, bodies: [...bodies.values()], batches, lights };
   // each part's power port: the gland its cable goes in, now that every part is there to stand in front of one
   for (const p of parts) p.port = portAt(p.def, p.matrix, end => leadBlocked(built, end));
+  hangClear(built);
   return built;
 }
 
@@ -162,4 +167,39 @@ export function disposeRobot(group) {
   group.removeFromParent();
   release(group);                                     // the renderer's drawing data for every mesh (and instanced bolts)
   group.traverse(o => { if (o.isMesh && o.userData.own) o.geometry.dispose(); o.skeleton?.dispose(); });
+}
+
+const down = new Vector3(), at = new Vector3(), hang = new Vector3(), into = new Matrix4();
+/**
+ * How far out each cape of a built robot must hang to clear the robot and the floor, with the robot standing as built
+ * (src/gfx/drape.js): the smallest push away from it (along the cloth's +Y, from DRAPE.out in DRAPE.steps up to
+ * DRAPE.most) at which its hem, its edges and its middle stay out of every collider shape and above the floor. Written
+ * into each cloth mesh's userData.swing as the push it hangs by.
+ * @param {Built} built
+ */
+function hangClear(built) {
+  const capes = [];
+  built.group.traverse(o => { if (o.name === CAPE) capes.push(o); });
+  if (!capes.length) return;
+  built.group.updateMatrixWorld(true);
+  const floor = robotBox(built).lo[1] + DRAPE.floor;
+  for (const cape of capes) {
+    const { length, top, hem } = cape.userData.drape, place = cape.matrixWorld;
+    down.set(0, -1, 0).transformDirection(into.copy(place).invert());                     // straight down, in the cape's own space
+    /** True when the cape hangs clear of everything, pushed out this far. */
+    const clear = push => {
+      hang.copy(down).add(at.set(0, push, 0)).normalize();
+      for (const u of [0.45, 0.6, 0.75, 0.9, 1]) {
+        const half = (top + (hem - top) * u) / 2;
+        for (const x of [-half, 0, half]) {
+          drapePoint(u, x, hang, length, at).applyMatrix4(place);
+          if (at.y < floor || insideRobot(built, at, DRAPE.room)) return false;
+        }
+      }
+      return true;
+    };
+    let push = DRAPE.out;
+    while (push < DRAPE.most && !clear(push)) push += DRAPE.steps;
+    cape.traverse(o => { if (o.userData.swing) o.userData.swing.y = Math.min(push, DRAPE.most); });
+  }
 }

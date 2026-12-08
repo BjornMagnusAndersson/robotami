@@ -6,10 +6,11 @@
    hall (wobble, honk, look about) is only a picture: src/gfx/gadgets.js.
    --------------------------------------------------------------- */
 import { Group, Vector2, Vector3 } from 'three/webgpu';
-import { at, roundBox, box, cylinder, roundCylinder, ball, tyre, ring, rod, capsule, lathe, sheet, bolts } from '../gfx/shapes.js';
+import { at, roundBox, box, cylinder, roundCylinder, ball, tyre, ring, rod, capsule, lathe, sheet, bolts, cog, cutout, drapeSheet } from '../gfx/shapes.js';
 import { bakePiece } from '../gfx/merge.js';
 import { stripes } from '../gfx/stripes.js';
-import { glow, chase, gem, glass, rubber, eyes, waving } from '../gfx/paint.js';
+import { glow, chase, gem, glass, rubber, eyes, waving, swinging } from '../gfx/paint.js';
+import { capeOf } from '../gfx/drape.js';
 import { PARTS } from './registry.js';
 
 const QUARTER = Math.PI / 2;
@@ -376,6 +377,221 @@ PARTS.add({
   build(look) {
     const g = bakePiece('plate-riveted', plateShapes, look);
     if (look.stripe) g.add(at(stripes(look.pattern, look.stripe, PLATE), 0, PLATE.size[1] / 2, 0));
+    return g;
+  },
+});
+
+/*
+ * Capes (Skikkja, Herðaslá): a cloth on a chunky collar. The cloth hangs from the collar along the part's −Z (down,
+ * on a back socket: made for Heili's back), and swings and flutters as the robot drives – the group named CAPE
+ * (src/gfx/drape.js, only a picture: the cloth has no physics shape, so it never stops a wheel or tips the robot; it
+ * hangs straight down on any socket). Paint: main = the cape's outside; metal = the collar and its bolts; stripe = the
+ * lining and the stripes on the cape: down it for racing, twin and pin, across it near the hem for the others.
+ */
+const STRIPES = { racing: [[0.42, 0.58]], twin: [[0.28, 0.36], [0.64, 0.72]], pin: [[0.475, 0.525]] };   // stripes down a cape (across it: 0–1)
+const BANDS = [[0.6, 0.66], [0.8, 0.86]];                                                // stripes across a cape (down it: 0–1)
+
+/** A cape's cloth group (capeOf): the cloth (outside in main, lining in the stripe colour) and its stripes. */
+function capeCloth(look, cloth) {
+  const { main, stripe } = look.keys, paint = swinging(main, cloth.length);
+  const meshes = [drapeSheet(cloth, [paint, swinging(stripe ?? main, cloth.length)])];
+  if (stripe) {
+    const band = swinging(stripe, cloth.length), down = STRIPES[look.pattern];
+    for (const across of down ?? []) meshes.push(drapeSheet(cloth, band, { across, lift: 0.03 }));
+    if (!down) for (const span of BANDS) meshes.push(drapeSheet(cloth, band, { down: span, lift: 0.03 }));
+  }
+  return capeOf(meshes, cloth);
+}
+
+/*
+ * Skikkja (a cape): a long show cape that flares out towards its hem, on a fat metal collar bar with a candy clasp at
+ * each end (a metal cup holding a candy ball).
+ */
+const LONG = { length: 2.6, top: 2.0, hem: 2.9, thick: 0.09, wrap: 0.3 };
+
+/** The long cape's collar: the bar, its two clasps and bolts. */
+function collarShapes(paint) {
+  const g = new Group();
+  g.add(at(roundBox(2.3, 0.26, 0.34, paint.metal, 0.11, 2), 0, 0.13, 0));                 // collar bar
+  for (const s of [1, -1]) {
+    g.add(at(roundCylinder(0.27, 0.12, paint.metal, 0.04, 10), s * 1.02, 0.3, 0));        // clasp cup
+    g.add(at(ball(0.2, paint.main, 12), s * 1.02, 0.38, 0));                             // its candy ball
+  }
+  g.add(bolts([[0.55, 0.26, 0], [-0.55, 0.26, 0], [0, 0.26, 0]], paint.metal, 0.07));
+  return g;
+}
+
+PARTS.add({
+  id: 'cape', family: 'look', mass: 0.12, power: 'none',
+  paint: { main: 'ruby', metal: 'brass', stripe: { pattern: 'bands', color: 'citrine' } },
+  stripeZones: ['face'],
+  size: [3.05, 0.6, 5.5],
+  sockets: [],
+  collider: [{ type: 'box', size: [2.3, 0.3, 0.34], pos: [0, 0.15, 0] }],              // the collar only: the cloth is a picture
+  /** The cape's meshes (no moving pieces); the cloth is the group named CAPE, which hangs and swings. */
+  build(look) {
+    return bakePiece('cape', collarShapes, look).add(at(capeCloth(look, LONG), 0, 0.12, -0.1));
+  },
+});
+
+/*
+ * Herðaslá (a shoulder cape): a short, wide cape with a hem of four round tongues, under a tall stand-up collar in
+ * candy with a metal roll along its top, on a metal bar with a candy button at each shoulder.
+ */
+const SHORT = { length: 1.35, top: 2.3, hem: 3.3, thick: 0.1, wrap: 0.45, tongues: 4, cut: 0.3 };
+const RUFF = { tilt: -0.35, h: 0.72 };     // the stand-up collar: how far it leans out, how tall it is
+
+/** The shoulder cape's collar: the bar, the stand-up collar and its roll, the buttons, bolts. */
+function ruffShapes(paint) {
+  const g = new Group(), up = RUFF.h / 2, y = 0.2 - up * Math.sin(RUFF.tilt), z = 0.04 + up * Math.cos(RUFF.tilt);
+  g.add(at(roundBox(2.5, 0.24, 0.3, paint.metal, 0.1, 2), 0, 0.12, 0));                  // bar
+  g.add(at(roundBox(2.4, 0.16, RUFF.h, paint.main, 0.07, 2), 0, 0.2 - (up * Math.sin(RUFF.tilt)) / 2, z, RUFF.tilt, 0, 0));   // stand-up collar
+  g.add(at(roundCylinder(0.1, 2.5, paint.metal, 0.04, 12), 0, y + 0.02, 0.04 + RUFF.h * Math.cos(RUFF.tilt), 0, 0, QUARTER));   // the roll along its top
+  for (const s of [1, -1]) g.add(at(roundCylinder(0.22, 0.14, paint.main, 0.05, 12), s * 1.2, 0.3, -0.02));   // buttons
+  g.add(bolts([[0.6, 0.24, -0.06], [-0.6, 0.24, -0.06]], paint.metal, 0.07));
+  return g;
+}
+
+PARTS.add({
+  id: 'cape-short', family: 'look', mass: 0.12, power: 'none',
+  paint: { main: 'amethyst', metal: 'brass', stripe: { pattern: 'twin', color: 'citrine' } },
+  stripeZones: ['face'],
+  size: [3.4, 0.7, 2.9],
+  sockets: [],
+  collider: [{ type: 'box', size: [2.5, 0.4, 1.0], pos: [0, 0.2, 0.35] }],             // the collars only: the cloth is a picture
+  /** The shoulder cape's meshes (no moving pieces); the cloth is the group named CAPE, which hangs and swings. */
+  build(look) {
+    return bakePiece('cape-short', ruffShapes, look).add(at(capeCloth(look, SHORT), 0, 0.14, -0.12));
+  },
+});
+
+/*
+ * Masks (Augngríma, Glímugríma, Skyggni): a chunky face for the robot, made for a front socket (Heili's front, at its
+ * mouth): the face looks out along the part's +Y with its top towards −Z, so it covers Heili's visor. Behind the eye
+ * holes (or on the glass) are two big eyes of light – an eye screen's eyes (the mesh named 'eyeScreen', in the robot's
+ * light colour, eyes() in src/gfx/paint.js): they blink, look the way the robot turns and make its personality's faces.
+ */
+const MASK_EYES = { y: 0.68, w: 1.16, h: 0.44, scale: 1.5 };   // the eyes' picture: its middle's height on the face, its size (scaled up by `scale`)
+
+/** A mask's eyes of light, `y` out from its socket (facing +Y, the picture's top towards −Z). */
+function maskEyes(look, y) {
+  const face = at(box(MASK_EYES.w, MASK_EYES.h, 0.02, eyes(look.glow, MASK_EYES.w, MASK_EYES.h)), 0, y, -MASK_EYES.y, -QUARTER, 0, 0);
+  face.scale.setScalar(MASK_EYES.scale);
+  face.name = 'eyeScreen';                                                             // one of the robot's own lights (eyeglow.js)
+  face.userData.gaze = new Vector2();                                                  // where its eyes look (gadgets.js)
+  face.userData.face = new Vector3(1, 0, 0);                                           // its face: lids, happy arcs, a wink (character.js)
+  return face;
+}
+
+/** Points [x, up] round a shape that is the same on both sides, from its right half (from the top middle round to the bottom middle). */
+const mirrored = half => [...half, ...half.slice(1, -1).reverse().map(([x, up]) => [-x, up])];
+
+/** The eye holes of a mask: [x, up, r] each. */
+const EYE_HOLES = [[0.44, MASK_EYES.y, 0.27], [-0.44, MASK_EYES.y, 0.27]];
+
+/*
+ * Augngríma (an eye mask): a band across the eyes, swept up at its tips, with metal rims round the eye holes and a fat
+ * metal knot on its side, where two tails hang down and flutter as the robot drives (the group named CAPE, like a
+ * cape's cloth). Paint: main = the band and the tails; metal = the rims and the knot.
+ */
+const BAND = mirrored([[0, 1.0], [0.45, 1.08], [1.0, 1.1], [1.42, 1.02], [1.48, 0.8], [1.32, 0.42], [0.85, 0.28], [0.35, 0.33], [0, 0.4]]);
+const TAIL = { length: 1.05, top: 0.26, hem: 0.34, thick: 0.07, tongues: 1, cut: 0.14 };
+const KNOT = [1.45, 0.2, 0.72];             // the knot: x, out, up
+
+/** The eye mask's shapes: the band, the eye rims, the knot. */
+function bandShapes(paint) {
+  const g = new Group();
+  g.add(at(cutout(BAND, EYE_HOLES, 0.2, paint.main, 0.07), 0, 0.06, 0));
+  for (const [x, up] of EYE_HOLES) g.add(at(ring(0.27, 0.055, paint.metal, 14), x, 0.26, -up));
+  g.add(at(ball(0.2, paint.metal, 14), KNOT[0], KNOT[1], -KNOT[2]));
+  return g;
+}
+
+PARTS.add({
+  id: 'mask-band', family: 'look', mass: 0.1, power: 'none',
+  paint: { main: 'onyx', metal: 'steel', stripe: null },
+  size: [3.55, 0.45, 2.6],
+  sockets: [],
+  collider: [{ type: 'box', size: [3.0, 0.3, 0.84], pos: [0, 0.15, -0.69] }],
+  /** The eye mask's meshes (no moving pieces): its eyes (the mesh named 'eyeScreen') and its tails (the group named CAPE). */
+  build(look) {
+    const paint = swinging(look.keys.main, TAIL.length);
+    const tails = capeOf([at(drapeSheet(TAIL, paint), 0.14, 0, 0), at(drapeSheet(TAIL, paint), -0.14, 0, -0.06)], TAIL);
+    return bakePiece('mask-band', bandShapes, look).add(maskEyes(look, 0.045), at(tails, KNOT[0], KNOT[1] - 0.05, -KNOT[2] + 0.1, 0, Math.PI, 0));
+  },
+});
+
+/*
+ * Glímugríma (a show-wrestler's mask): a big shield-shaped face plate over the whole face with a raised ridge from its
+ * chin to its brow, bold brows over rimmed eye holes, a metal mouth grille, and on top a metal cog crest with a candy
+ * gem in its middle – our own sign, no real wrestler's. Paint: main = the plate and the gem; metal = the cog and the
+ * grille; stripe = the ridge, the brows and the eye rims (metal without stripes).
+ */
+const HOOD = mirrored([[0, 1.12], [0.7, 1.1], [1.12, 0.98], [1.28, 0.66], [1.22, 0.24], [0.95, -0.1], [0.5, -0.3], [0, -0.34]]);
+
+/** The wrestler's mask's shapes: plate, grille, crest. */
+function hoodShapes(paint) {
+  const g = new Group();
+  g.add(at(cutout(HOOD, EYE_HOLES, 0.22, paint.main, 0.08), 0, 0.05, 0));
+  g.add(at(roundBox(0.78, 0.08, 0.26, paint.metal, 0.04, 1), 0, 0.29, 0.02));           // mouth grille …
+  for (const x of [-0.24, 0, 0.24]) g.add(at(box(0.08, 0.06, 0.2, rubber()), x, 0.33, 0.02));   // … and its slots
+  g.add(at(cog(0.4, 0.14, 8, paint.metal), 0, 0.27, -1.22));                             // the crest
+  g.add(at(ball(0.16, paint.main, 14), 0, 0.36, -1.22));                                 // its gem
+  return g;
+}
+
+/** The wrestler's mask's trim, all in paint.main (its build gives the stripe colour, or the metal, as that): ridge, brows, eye rims. */
+function hoodTrim(paint) {
+  const g = new Group();
+  g.add(at(roundBox(0.3, 0.12, 1.25, paint.main, 0.05, 1), 0, 0.28, -0.42));             // the ridge, chin to brow (between the eyes)
+  for (const s of [1, -1]) g.add(at(roundBox(0.62, 0.12, 0.16, paint.main, 0.05, 1), s * 0.47, 0.28, -1.0, 0, s * 0.28, 0));   // brows
+  for (const [x, up] of EYE_HOLES) g.add(at(ring(0.27, 0.06, paint.main, 12), x, 0.27, -up));
+  return g;
+}
+
+PARTS.add({
+  id: 'mask-hood', family: 'look', mass: 0.1, power: 'none',
+  paint: { main: 'sapphire', metal: 'steel', stripe: { pattern: 'racing', color: 'citrine' } },
+  stripeZones: ['face'],
+  size: [2.65, 0.55, 3.3],
+  sockets: [],
+  collider: [{ type: 'box', size: [2.56, 0.3, 1.5], pos: [0, 0.15, -0.39] }, { type: 'cylinder', r: 0.4, h: 0.2, pos: [0, 0.27, -1.22] }],
+  /** The wrestler's mask's meshes (no moving pieces); its eyes are the mesh named 'eyeScreen'. */
+  build(look) {
+    const trim = bakePiece('mask-hood:trim', hoodTrim, { main: look.stripe ?? look.metal });
+    return bakePiece('mask-hood', hoodShapes, look).add(trim, maskEyes(look, 0.035));
+  },
+});
+
+/*
+ * Skyggni (a visor): a racer's wrap-round visor of glossy black glass in a metal frame, its eyes of light on the glass,
+ * with a fat candy pod at each end and a little fin swept back off each pod. Paint: main = the pods and fins; metal =
+ * the frame and bolts; stripe = a line along the top of the frame.
+ */
+/** The visor's shapes: glass, frame, pods, fins, bolts. */
+function visorShapes(paint) {
+  const g = new Group(), y = MASK_EYES.y;
+  g.add(at(roundBox(2.3, 0.2, 0.72, glass(), 0.08, 2), 0, 0.11, -y));                   // the glass
+  for (const up of [y + 0.42, y - 0.42]) g.add(at(roundBox(2.5, 0.2, 0.16, paint.metal, 0.07, 2), 0, 0.12, -up));   // the frame, above and below
+  for (const s of [1, -1]) {
+    g.add(at(roundCylinder(0.34, 0.34, paint.main, 0.1, 12), s * 1.3, 0.36, -y, 0, 0, QUARTER));   // pod
+    g.add(at(roundBox(0.14, 0.5, 0.55, paint.main, 0.06, 1), s * 1.36, 0.42, -y - 0.42, -0.5, 0, 0));   // its fin
+  }
+  g.add(bolts([[1.49, 0.36, -y, 'x'], [-1.49, 0.36, -y, 'x']], paint.metal, 0.1));
+  return g;
+}
+
+PARTS.add({
+  id: 'mask-visor', family: 'look', mass: 0.1, power: 'none',
+  paint: { main: 'topaz', metal: 'gunmetal', stripe: null },
+  stripeZones: ['face'],
+  size: [3.15, 0.8, 2.95],
+  sockets: [],
+  collider: [{ type: 'box', size: [3.0, 0.7, 1.1], pos: [0, 0.35, -0.78] }],
+  /** The visor's meshes (no moving pieces); its eyes (the mesh named 'eyeScreen') lie on the glass; its stripe on the frame. */
+  build(look) {
+    const g = bakePiece('mask-visor', visorShapes, look).add(maskEyes(look, 0.225));
+    if (look.stripe) g.add(at(roundBox(2.1, 0.06, 0.08, look.stripe, 0.025, 1), 0, 0.235, -(MASK_EYES.y + 0.42)));
     return g;
   },
 });
