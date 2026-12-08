@@ -54,16 +54,21 @@ export const ANSWERS = {
     wheels: { adds: ['brynja'], hint: 'weight' },
     weight: { adds: ['lod'], hint: 'armour' },
     claw: { adds: ['lod'], hint: 'armour' },
+    // a flipper (the owner's four-wheeler with a flipper, an arm and a Lóð won 12 of 12): a wedge it can't get under and
+    // weight – he still wins 7 of 12 (a Brynja on four wheels too was 2 of 12: too much)
+    flipper: { adds: ['brynja', 'lod'], hint: 'weight' },
   },
   // Krabbi's claw already counters weight and four wheels: it only answers armour (and it takes a stronger battery to beat that)
   krabbi: {
     armour: { adds: ['lod'], hint: 'bolt' },
+    flipper: { adds: ['lod'], hint: 'weight' },              // (his flipper build: 16–0 → 7–5)
   },
   // Flippi keeps its flipper in front, where a Brynja would go: it answers with weight or a stronger battery
   flippi: {
     armour: { adds: ['pack'], hint: 'weight' },
     weight: { adds: ['lod'], hint: 'wheel' },
     wheels: { adds: ['pack'], hint: 'weight' },
+    flipper: { adds: ['lod', 'pack'], hint: 'weight' },      // (flipper against flipper: his 12–0 → 7–5)
   },
 };
 
@@ -92,7 +97,7 @@ const count = (data, id) => data.parts.filter(p => p.part === id).length;
 
 /**
  * His robot's strongest trick, from its parts: 'both' (a Brynja and a Lóð), 'armour' (a Brynja), 'weight' (a Lóð), 'wheels'
- * (four or more driven wheels), 'flipper', 'spinner', 'booster', 'claw' (a claw or gripper: his starter robot's own trick) or
+ * (four or more driven wheels; a flipper comes before weight and wheels), 'flipper', 'spinner', 'booster', 'claw' (a claw or gripper: his starter robot's own trick) or
  * 'plain'.
  * @param {SavedRobot} data
  */
@@ -100,9 +105,10 @@ export function trickOf(data) {
   const wheels = data.parts.reduce((sum, p) => sum + Object.values(PARTS.get(p.part)?.links ?? {}).filter(l => l.joint === 'motor').length, 0);
   if (count(data, 'armour-wedge') && count(data, 'ballast')) return 'both';
   if (count(data, 'armour-wedge')) return 'armour';
+  if (count(data, 'flipper')) return 'flipper';             // (a flipper is the trick to answer, whatever it stands on: 8 Dec)
   if (count(data, 'ballast')) return 'weight';
   if (wheels >= 4) return 'wheels';
-  for (const id of ['flipper', 'spinner', 'booster']) if (count(data, id)) return id;
+  for (const id of ['spinner', 'booster']) if (count(data, id)) return id;
   return count(data, 'claw') || count(data, 'gripper') ? 'claw' : 'plain';
 }
 
