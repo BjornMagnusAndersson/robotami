@@ -419,6 +419,8 @@ test('Námsferill: a finished lesson makes its idea met and solved, with a sente
   assert.deepEqual(book.ideas.wire, ['2027-02-03', '2027-02-03', ''], 'met and solved – "known" waits for a later day');
   const view = dayView(book, '2027-02-03');
   assert.equal(view.story[0], 'Í námskortinu kláraði hann „Fyrsta snúran“ og „Hvert snýst servóið?“.');
+  assert.equal(view.story[1], 'Hugmyndirnar sem hann vann með: Vír ber rafmagn og Servó snýst um ás.', 'the page tells what the lessons were about, not only their names');
+  assert.equal(view.ask.q, T.report.ideas.axis.ask[0], "the question for the grown-up is about the last lesson's idea");
   assert.ok(!view.story.join(' ').match(/fann (hann|líka) út|\*\*/), 'no "figured out", no bold claim: it tells what the check saw');
   assert.equal(view.best, null, 'a lesson is not a fix of his own');
   assert.ok(weekView(book, '2027-02-03').learned.some(s => s.startsWith('Servó snýst um ás')), 'the week lists what the lessons were about');

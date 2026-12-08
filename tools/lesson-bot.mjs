@@ -119,12 +119,21 @@ for (const id of LESSON_IDS) {
 writeFileSync(`${OUT}/browser-summary.txt`, `${summary.join('\n')}\n`);
 
 if (arg('evening')) {
-  await page.screenshot({ path: `${OUT}/evening-after-lessons.png` });
+  // free play after the lessons: into the test hall, drive about, and back to the workshop
+  await page.click('#test');
+  await page.waitForFunction(() => document.body.dataset.place === 'hall' && document.getElementById('veil').hidden, null, { timeout: 60000 });
+  for (const [key, ms] of [['up', 2500], ['left', 900], ['up', 2000]]) await hold(key, ms);
+  await page.click('#back');
+  await page.waitForFunction(() => document.body.dataset.place === 'shop' && document.getElementById('veil').hidden, null, { timeout: 60000 });
   await holdGear(page, { answer: false });
   await answerGate(page);
-  await page.click('[data-tab="report"], [data-tab="learning"]').catch(() => {});
-  await page.waitForTimeout(800);
-  await page.screenshot({ path: `${OUT}/report-day.png` });
+  await page.waitForSelector('.rp-tabs [data-view]');
+  for (const view of ['day', 'week', 'month']) {
+    await page.click(`.rp-tabs [data-view="${view}"]`);
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: `${OUT}/report-${view}.png` });
+    writeFileSync(`${OUT}/report-${view}.txt`, await page.evaluate(() => document.querySelector('.rp-tabs').parentElement.innerText));
+  }
 }
 await close();
 process.exit(0);

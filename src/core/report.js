@@ -119,10 +119,18 @@ const triedOf = l => [...l.new.map(partName), ...(l.robots ? [R.madeRobot] : [])
 /** A finished lesson: [idea, 'lesson', lesson id, …]. */
 const isLesson = e => e[1] === 'lesson';
 
-/** The lessons he finished that day, as one sentence ('' for none): their names. @param {DayLine} l */
+/** The lessons he finished that day (a day line's lesson entries). @param {DayLine} l */
+const finishedOf = l => l.ep.filter(e => isLesson(e) && ofIdea(e));
+
+/**
+ * The lessons he finished that day, as sentences ([] for none): their names, then the ideas they were about (the parent
+ * reads what the lessons taught, not only what they were called). @param {DayLine} l
+ */
 function lessonsOf(l) {
-  const done = l.ep.filter(isLesson).map(e => fill(R.lessonTitle, { title: T.lessons[e[2]]?.title ?? e[2] }));
-  return done.length ? fill(R.lessonsDone, { lessons: andList(done) }) : '';
+  const done = finishedOf(l);
+  if (!done.length) return [];
+  const titles = done.map(e => fill(R.lessonTitle, { title: T.lessons[e[2]]?.title ?? e[2] })), ideas = [...new Set(done.map(e => R.ideas[e[0]].name))];
+  return [fill(R.lessonsDone, { lessons: andList(titles) }), fill(R.lessonIdeas, { ideas: andList(ideas) })];
 }
 
 /**
@@ -134,8 +142,8 @@ function lessonsOf(l) {
 export function storyOf(l) {
   if (l.old) return [R.old, count(R.played, totalOf(l))];
   const best = ranked(l).filter(claim).slice(0, 3), fixes = best.filter(e => e[6]), lessons = lessonsOf(l);
-  if (best.length) return [...[...fixes, ...best.filter(e => !e[6])].map((e, i) => told(e, i === 0 && !!fixes.length)), ...(lessons ? [lessons] : [])];
-  const out = lessons ? [lessons] : [], met = ranked(l).find(e => e[1] === 'met'), tried = triedOf(l);
+  if (best.length) return [...[...fixes, ...best.filter(e => !e[6])].map((e, i) => told(e, i === 0 && !!fixes.length)), ...lessons];
+  const out = [...lessons], met = ranked(l).find(e => e[1] === 'met'), tried = triedOf(l);
   if (met) out.push(fill(R.met, { problem: small(problemOf(met[6])) }));
   if (tried.length) out.push(fill(R.tried, { what: andList(tried) }));
   if (l.loops) out.push(fill(R.loops, { times: times(l.loops) }));
@@ -188,6 +196,9 @@ function hardOf(l) {
   return out.slice(0, 3);
 }
 
+/** The question a parent may ask about idea `k` (its own pair of lines), or the general one when no idea of the day. @param {string | undefined} k */
+const askOf = k => (k ? { q: R.ideas[k].ask[0], note: R.ideas[k].ask[1] } : R.askAny);
+
 /**
  * Everything the day view shows for `day` (a 'YYYY-MM-DD'): { day, title, none (nothing played), old, story,
  * ring: [{ room, name, min }], total, tiles: [[number, word]], best: { text, idea, tags } | null, hard, ask: { q,
@@ -212,7 +223,7 @@ export function dayView(book, day) {
         ...(flag(top, 'l') ? [R.tagBack] : []), ...(flag(top, 'o') ? [R.tagOwn] : [])],
     } : null,
     hard: l.old ? [] : hardOf(l),
-    ask: l.old ? null : top ? { q: R.ideas[top[0]].ask[0], note: R.ideas[top[0]].ask[1] } : R.askAny,
+    ask: l.old ? null : askOf(top ? top[0] : finishedOf(l).at(-1)?.[0]),
     areas: AREAS.filter(a => m[a]).map(a => [R.areas[a][0], m[a]]),
     hints: l.goals[0] ? fill(byCount(R.hints, l.goals[0]), { done: l.goals[1], shown: l.goals[0] }) : '',
     raw: notes ? rawOf(notes, l) : [],

@@ -2077,6 +2077,7 @@ export const T = {
     moment: 'Hann lék sér í smástund.',             // CHECK  "he played for a little while" (under a minute)
     madeRobot: 'nýtt vélmenni',                     // CHECK  "a new robot" (in the "tried something new" list)
     lessonsDone: 'Í námskortinu kláraði hann {lessons}.', // CHECK  "on the course map he finished <the lessons>" (a lesson's check saw it done)
+    lessonIdeas: 'Hugmyndirnar sem hann vann með: {ideas}.', // CHECK  "the ideas he worked with: <the ideas' names>" (what the finished lessons were about – the page told only their titles)
     lessonTitle: '„{title}“',                       // CHECK  a lesson's name in that list
     // the day
     time: 'Tíminn í dag',                           // CHECK  "the time today"
