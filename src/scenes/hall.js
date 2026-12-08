@@ -98,7 +98,7 @@ import { createInk } from '../gfx/ink.js';
 import { createGarden } from '../sim/garden.js';
 import { gem, metal, glow, glass, GEMS } from '../gfx/paint.js';
 import { captureRoom } from '../gfx/line.js';
-import { propTable, placeOf } from '../sim/arrange.js';
+import { propTable, placeOf, homeProps } from '../sim/arrange.js';
 
 const HALF = 25;                                   // the driving area: 25 × 25 squares, x and z from -25 to 25
 const ROOM = { half: 38, height: 30 };              // the hall itself (a walkway runs between the low walls and the hall walls)
@@ -1043,8 +1043,9 @@ export async function createHall(renderer) {
       table,
       /** @param {HallProp[] | null} props */
       show(props) {
+        const placed = props ?? homeProps(table);   // the hall as built has no spares: they stay hidden until he adds one
         for (const entry of table) {
-          const prop = props ? props.find(p => p.id === entry.id) : { id: entry.id, square: entry.home, turn: 0 };
+          const prop = placed.find(p => p.id === entry.id);
           const { centre, turn } = prop ? placeOf(entry, prop) : { centre: entry.pivot, turn: 0 };
           poseProp(entry.id, centre, turn, !!prop);
         }

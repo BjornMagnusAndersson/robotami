@@ -91,7 +91,7 @@ const BOX = '<rect x="28" y="56" width="10" height="15" rx="2"/><path class="f" 
  * long gold arrow across the floor, equal – a high ball and a low one with two arrows of the same length; chapter 10's: stack –
  * a crate on top of another, up – a crate held up on a fork's tines over another; now – ▶ and the car right beside it, later
  * – ▶, an hourglass and the car; front – the start square with an arrow pointing away (as the robot starts), back – the arrow
- * pointing back; chapter 6's: straight – the Kastari's ball flying on in a straight line, arc – in an arc down to the
+ * pointing back; weight, speed, unsure – the weight's, the hare's and the question mark's icon (Sanngjörn prófun); chapter 6's: straight – the Kastari's ball flying on in a straight line, arc – in an arc down to the
  * floor; strong – a lightning bolt by the Kastari and a long arc, plain – a battery box and the same arc (the one that
  * throws further); short, in, long – an arc coming down before a floor ring, in it, past it; over – an arc over a wall
  * into the ring, bump – the ball hitting the wall; chapter 5's: shortArm, longArm – a car holding a crate up on a short
@@ -186,6 +186,9 @@ const PICTURES = {
   smallWheels: `${CAR}<path d="M4 71h92"/>`,
   snailSwitch: `<g transform="translate(26 14) scale(1.1)">${ICONS.slow}</g><path d="M4 71h92"/>`,
   manyBatteries: '<path d="M4 71h92"/><rect x="14" y="38" width="20" height="33" rx="3"/><rect x="40" y="38" width="20" height="33" rx="3"/><rect x="66" y="38" width="20" height="33" rx="3"/><path class="gold f" d="M26 46l-8 11h6l-2 9 9-12h-6Z"/><path class="gold f" d="M52 46l-8 11h6l-2 9 9-12h-6Z"/><path class="gold f" d="M78 46l-8 11h6l-2 9 9-12h-6Z"/>',
+  weight: `<g transform="translate(22 12) scale(1.18)">${ICONS.weight}</g>`,
+  speed: `<g transform="translate(22 12) scale(1.18)">${ICONS.fast}</g>`,
+  unsure: `<g transform="translate(22 12) scale(1.18)">${ICONS.unknown}</g>`,
   onFloor: `${CAR}<path d="M4 71h92"/><path class="gold thick" d="M58 66h12"/>`,
   onIce: `${CAR}<path d="M4 71h92"/><path class="gold thick" d="M58 66h34"/><path class="gold" d="M66 78l6-6M78 78l6-6M90 78l4-4"/>`,
   middlePen: `${CART}<circle class="dash" cx="50" cy="42" r="10"/><circle class="gold f" cx="50" cy="42" r="6"/>`,
@@ -330,3 +333,34 @@ export function tallyPicture(counts, kind = '') {
 
 /** A whole <svg> for a picture made by choicePicture, resultPicture or tallyPicture (styled by .l-pic in course.css). @param {string} inside */
 export const pictureSvg = inside => `<svg class="l-pic" viewBox="0 0 100 80" aria-hidden="true">${inside}</svg>`;
+
+// Sanngjörn prófun's set-ups card, on a 200 × 124 grid: two set-ups side by side (the left in the middle of the left half, the
+// right in the middle of the right half) in rows – the robot, its extra batteries, its speed – and under them the pins each knocked
+const SETUP = { left: 50, right: 150, rows: [{ key: 'robot', y: 2 }, { key: 'weight', y: 32 }, { key: 'speed', y: 62 }], row: 28, pins: 96 };
+/** What each row draws for a set-up (its middle at cx, the row's top at y): the robot, two battery boxes (filled when on, a faint outline when not), the snail or the hare. */
+const SETUP_ROWS = {
+  robot: (cx, y) => `<g transform="translate(${cx - 18.7} ${y - 13.5}) scale(.55)">${CAR}</g>`,
+  weight: (cx, y, on) => [-17, 3].map(dx => `<g class="${on ? '' : 'dim'}" transform="translate(${cx + dx} ${y + 5}) scale(.9)">${THINGS.battery}</g>`).join(''),
+  speed: (cx, y, on) => `<g transform="translate(${cx - 14} ${y}) scale(.58)">${ICONS[on ? 'fast' : 'slow']}</g>`,
+};
+
+/**
+ * Hannes's test as a picture, shared by the guess card and the set-ups card (src/ui/course.js): the left set-up is the light
+ * robot on the snail, the right one the same robot with two more batteries on the hare; under each the pins it knocked
+ * (pins: [left, right], ten in a row, the knocked ones gold). With `tappable` every row is a button to tap (data-row) and
+ * has its "=" for when both sides are the same; `lit` = the rows he has found: both sides glow; `same` = rows he tapped
+ * that are the same on both sides.
+ * @param {number[]} pins
+ * @param {{ tappable?: boolean, lit?: string[], same?: string[] }} [show]
+ */
+export function setupsSvg(pins, { tappable = false, lit = [], same = [] } = {}) {
+  const { left, right, rows, row } = SETUP;
+  const strips = rows.map(({ key, y }) => {
+    const on = key === 'robot' ? [false, false] : [false, true];
+    const state = lit.includes(key) ? ' on' : same.includes(key) ? ' same' : '';
+    return `<g class="row${state}"${tappable ? ` data-row="${key}"` : ''}><rect class="hit" x="2" y="${y}" width="196" height="${row}" rx="6"/>${SETUP_ROWS[key](left, y, on[0])}${SETUP_ROWS[key](right, y, on[1])}<path class="eq" d="M92 ${y + 10}h16M92 ${y + 18}h16"/></g>`;
+  }).join('');
+  const knocked = [left, right].map((cx, side) => Array.from({ length: 10 }, (_, i) =>
+    `<g class="${i < pins[side] ? 'gold solid' : 'dim'}" transform="translate(${cx - 46 + i * 9.4} ${SETUP.pins}) scale(.66)">${THINGS.pin}</g>`).join('')).join('');
+  return `<svg class="l-pic l-sets" viewBox="0 0 200 124" aria-hidden="true"><path class="dash dim" d="M100 2v120"/>${strips}${knocked}</svg>`;
+}

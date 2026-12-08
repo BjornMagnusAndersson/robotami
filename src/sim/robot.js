@@ -746,6 +746,9 @@ export function addRobot(w, built, { pos = [0, 0, 0], yaw = 0, pitch = 0, team =
     /** Remember the poses: call after every physics step. */
     remember,
 
+    /** A copy of every piece's pose after the last step (a ghost run keeps them: src/sim/ghost.js). */
+    snapshot: () => poses.snapshot(),
+
     /** Move the meshes to the robot's pose between the last two steps (alpha 0–1). */
     sync(alpha) {
       for (let i = 0; i < list.length; i++) poses.place(i, list[i].b.node, alpha);

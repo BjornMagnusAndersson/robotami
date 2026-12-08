@@ -598,6 +598,7 @@ async function boot() {
   onBump(level => { shake = Math.max(shake, level); }, calm);
   let sinceDrawn = 0, shadowAge = 0;
   let shownMove = '';                                  // the move a robot on screen plays by itself (body data-move, for the tests)
+  let shownGhost = false;                              // a ghost run is drawn in the hall (body data-ghost, for the tests)
   /**
    * One frame of the game: the simulation, the camera, Hannes and the buttons, then the picture – unless the picture
    * pipeline is warming up (ready) or the graphics are lost: then the game goes on and the screen keeps its last
@@ -642,6 +643,8 @@ async function boot() {
     // the robot on screen moving by itself (its character, src/gfx/character.js: an idle move, its answer, a bow)
     const move = (here === places.shop ? shop.character?.moving : here.drive && 'moving' in here.drive ? here.drive.moving : '') || '';
     if (move !== shownMove) document.body.dataset.move = shownMove = move;
+    const ghosted = !!(here.drive && 'ghosted' in here.drive && here.drive.ghosted);
+    if (ghosted !== shownGhost) document.body.toggleAttribute('data-ghost', shownGhost = ghosted);
     // the sun's shadow: every lively frame; when calm only while something in it still moves, 10 times a second
     shadowAge += sinceDrawn;
     if (shadowDue(!pace.calm, (here.stirs?.() ?? false) || !!move, shadowAge)) { here.sun.shadow.needsUpdate = true; shadowAge = 0; }

@@ -11,6 +11,8 @@
      beam       a projector's light cone, with scan lines rising
      scanRing   the ring of light that sweeps up over the robot
      hologram   a robot part drawn as a blueprint of light
+     ghostly    the same hologram for a bright place: the test hall's
+                ghost of the last run
      socketGlow the rings on free sockets while he places a part
      motionLine / motionFan  the motion arrow round a joint's axis
                 (src/workshop/motion.js): its arc, heads and axis, and
@@ -227,6 +229,17 @@ export function scanRing(on, bottom, height, cycle) {
 }
 
 /**
+ * A hologram's light on a surface: its rim (0–1: bright where the surface turns away from the eye, so every edge and
+ * outline glows) and the fine lines of light climbing it (0–1, on bay time).
+ */
+function holoLight() {
+  // (saturate first: a normal a hair longer than 1 makes the base under 0, its power NaN, and one NaN pixel blacks out the picture)
+  const rim = saturate(float(1).sub(abs(normalView.dot(positionViewDirection)))).pow(3);
+  const lines = fract(positionWorld.y.mul(4).sub(clock.mul(1.6))).pow(4);
+  return { rim, lines };
+}
+
+/**
  * A part as a hologram (the assembly show's blueprint of a part that is on its way, the part he is placing on the
  * build screen, the whole robot while wiring): glowing cyan edges, see-through faces and fine lines of light climbing
  * it. flash (0–1 uniform) lights up everything within `reach` units (uniform) of the world point `at` (uniform) – the
@@ -234,14 +247,22 @@ export function scanRing(on, bottom, height, cycle) {
  * the steady glow (not the flash): a whole robot as a hologram (wiring) is fainter, so its ports stand out.
  */
 export function hologram(flash, at, reach, strength = 1) {
-  // (saturate first: a normal a hair longer than 1 makes the base under 0, its power NaN, and one NaN pixel blacks out the picture)
-  const rim = saturate(float(1).sub(abs(normalView.dot(positionViewDirection)))).pow(3);
-  const lines = fract(positionWorld.y.mul(4).sub(clock.mul(1.6))).pow(4);
+  const { rim, lines } = holoLight();
   const near = float(1).sub(smoothstep(reach.mul(0.8), reach.mul(1.25), positionWorld.sub(at).length()));
   const m = new MeshBasicNodeMaterial({ color: 0x000000, transparent: true, depthWrite: false, blending: AdditiveBlending });
   m.emissiveNode = color(CYAN).mul(rim.mul(0.9).add(lines.mul(0.2)).add(0.025).mul(strength).add(near.mul(flash).mul(rim.mul(3).add(1.3))));
   return m;
 }
+
+/**
+ * The hologram for a bright place (the test hall's ghost of the last run, src/gfx/ghost.js): the same glowing edges and
+ * climbing lines, laid over what is behind it in their colour (overlay) – on the hall's white floor added light would
+ * turn white and be gone. Faces are a faint glass, so the robot's shape reads by its outlines.
+ */
+export const ghostly = () => cached('ghostly', () => {
+  const { rim, lines } = holoLight();
+  return overlay(mix(color(0x0d7fd6), color(CYAN), rim), rim.mul(1.2).add(lines.mul(0.55)).add(0.3));
+});
 
 /**
  * The glow of a free socket on the build screen (its ring, its pad, its ping): colour hex, breathing gently on bay

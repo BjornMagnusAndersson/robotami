@@ -180,7 +180,7 @@ export async function hallVisit(setup) {
     const auto = watch?.letGo != null;
     autoRun &&= auto;
     if (auto && forward > 0) autoRun = true;
-    const ahead = auto ? +(autoRun && look.look.fx > watch.letGo) : forward;
+    const ahead = auto ? +(autoRun && look.look[watch.letGo.axis] > watch.letGo.at) : forward;
     if (runner.running) runner.step();
     else if ((ahead || (!auto && turn)) && wheels) bot.drive(ahead * pace, auto ? 0 : turn * HAND_SPIN * pace, false); else bot.drive(0, 0, false);
     if (arm && servo && on(servo.n)) limbs.reach('arm', armButton(arm), servo.key);
@@ -509,7 +509,7 @@ const held = (button, dir) => ({ [KEYS[button][dir > 0 ? 0 : 1]]: 1 });
  * ['fork', k, up] (a child forks the lesson's k-th toy by eye and lifts it: hallVisit scoop) · ['onto', k, near] (carries it over
  * the lesson's k-th toy by eye and sets it down there: hallVisit carry) · ['to', x, z, near] (…over floor point x, z) ·
  * ['throw', s] (a tap on the throw button, then s seconds – 3 unless told – for the ball to fly and come down) ·
- * ['planet', key] (a tap on the gravity switch) · ['mark', i] (a tap on the hill's mark i, 0 = the lowest) · ['letgo'] (the let-go button) · ['seat', side, seat] (a tap on a seat of
+ * ['spot', row] (a tap on a row of the set-ups card: Sanngjörn prófun) · ['planet', key] (a tap on the gravity switch) · ['mark', i] (a tap on the hill's mark i, 0 = the lowest) · ['letgo'] (the let-go button) · ['seat', side, seat] (a tap on a seat of
  * the lesson seesaw: a crate goes on) · ['unseat', side, seat] (a tap on its crates: one comes off) · ['supports', s] ("Stoðir burt!", then s seconds – 3 unless told) · ['program'] (▶ in the hall's program row: the lesson's program runs) ·
  * in the lab LAB_ACTIONS (labVisit act) ·
  * ['lift'] (claw open, arm down, close, arm up) · ['push'] (S6: steer the crate onto the taped line) · ['drive',
@@ -548,6 +548,7 @@ export async function play(setup, script = setup.lesson.record.solve) {
     else if (what === 'swap') change(what, swapPart(robot, args[0], args[1], { may: allow.wire }).robot);
     else if (what === 'gear') { if (allow.act('gear', args[0])) change(what, gearPart(robot, args[0]).robot); else setup.refused.push(what); }
     else if (what === 'undo') { if (!bench.undo()) setup.refused.push(what); }
+    else if (what === 'spot') { if (!setup.lesson.tap(args[0])) setup.refused.push(what); }
     else if (!hall) setup.refused.push(what);            // a hall action in the workshop: there is no such button
     else if (what === 'reset') { if (!hall.reset()) setup.refused.push(what); }
     else if (what === 'program') { if (!hall.program()) setup.refused.push(what); }

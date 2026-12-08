@@ -3020,6 +3020,41 @@ try {
   await page.click('#lessonBar [data-act="stop"]');
   await page.locator('body:not([data-lesson])').waitFor({ timeout: 8000 }).catch(() => {});
   await page.waitForTimeout(1000);
+  // a fair test (the chapter's last): Hannes's test on the guess card, the set-ups card, two runs and the ghost of the first beside the second
+  const fair = T.lessons['c1-fair'];
+  await page.click('#courseOpen');
+  ok(await page.locator('#course [data-lesson="c1-fair"] span').textContent() === station('c1-fair') && !!fair, `a fair test is station ${station('c1-fair')}, the chapter's last`);
+  await page.click('#course [data-lesson="c1-fair"]');
+  await page.click('#lessonGo');
+  await page.locator('#lessonGuess:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+  ok(await page.locator('#lessonGuess [data-choice]').count() === 3 && await page.locator('#lessonGuess .l-sets').isVisible(),
+    "a fair test: Hannes's test is on the guess card – two set-ups side by side – with three things to guess");
+  await page.click('#lessonGuess [data-choice="weight"]');
+  await page.locator('#lessonSets:not([hidden])').waitFor({ timeout: 10000 }).catch(() => {});
+  ok(await page.locator('#lessonSets [data-row]').count() === 3 && await asleep('#drive [data-hold="up"]') && await leads(fair.steps.spot),
+    `then the set-ups card: three rows to tap, the arrows sleep, and Hannes says "${fair.steps.spot}"`);
+  await page.click('#lessonSets [data-row="robot"]');
+  ok(await page.locator('#lessonSets .row.same').count() === 1 && await page.locator('#lessonSets .row.on').count() === 0, 'a row that is the same on both sides only shows its = sign');
+  await page.click('#lessonSets [data-row="weight"]');
+  await page.click('#lessonSets [data-row="speed"]');
+  ok(await page.locator('#lessonSets .row.on').count() === 2 && await leads(fair.steps.first) && await page.locator('#lessonSets').isHidden(),
+    `both differences glow; then the card goes and Hannes leads the first run: "${fair.steps.first}"`);
+  ok(!await page.evaluate(() => document.body.hasAttribute('data-ghost')) && !await asleep('#drive [data-hold="up"]') && await asleep('#drive [data-pace="slow"]'),
+    'no ghost yet before the first run; the arrows are awake, the speed switch sleeps');
+  await hold(page, 'up', 400);
+  ok(await leads(fair.steps.ghost), `Hannes's robot drove itself to his line and the pins settled: "${fair.steps.ghost}"`);
+  ok(await leads(fair.steps.heavy) && await page.locator('#test').isVisible(), `then in the workshop it wears two more battery boxes: "${fair.steps.heavy}"`);
+  await page.click('#test');
+  ok(await leads(fair.steps.second) && await page.waitForFunction(() => document.body.hasAttribute('data-ghost'), null, { timeout: 15000 }).then(() => true, () => false),
+    'back in the hall the first run stands there as a ghost, and Hannes leads the second run');
+  await settled(page, 'hall');                                    // (the wipe still covers the arrow just after Hannes speaks)
+  await hold(page, 'up', 400);
+  ok(await leads(fair.steps.same) && await page.evaluate(() => document.body.hasAttribute('data-ghost')),
+    `the heavy robot knocked about as many as the first run: "${fair.steps.same}" – the ghost was beside it`);
+  await page.click('#lessonBar [data-act="stop"]');
+  await page.locator('body:not([data-lesson])').waitFor({ timeout: 8000 }).catch(() => {});
+  await page.waitForTimeout(1000);
+  ok(!await page.evaluate(() => document.body.hasAttribute('data-ghost')), 'the lesson over, the ghost is gone from the hall');
   await page.click('#courseOpen');
   const tower = T.lessons['c3-tip'];
   ok(await page.locator('#course [data-lesson="c3-tip"] span').textContent() === station('c3-tip') && !!tower,

@@ -66,7 +66,7 @@ const MOST_LINE = 14;                    // the furthest a lesson's finish line 
 const KINDS = ['experiment', 'build', 'program', 'measure', 'play', 'teach', 'warmup'];
 const ANIMS = ['snap', 'hinge', 'grip', 'pulse', 'seesaw', 'combine', 'tape', 'clock', 'page', 'hop', 'tries', 'domino', 'speed', 'heavy', 'tilt', 'legs', 'low', 'wide', 'weird', 'final', 'galileo', 'worlds', 'scale', 'arcs', 'brake', 'steady',
   'literal', 'steps', 'line', 'quarters', 'pattern', 'bug', 'same', 'path', 'hot', 'share', 'sun', 'hill', 'stacker', 'signal', 'job',
-  'fling', 'farther', 'aim', 'over', 'lever', 'counter', 'tools', 'stack', 'crane', 'loop', 'ears', 'times', 'perimeter', 'cross', 'deal', 'equal', 'equal2', 'equal3', 'wheels', 'mirror', 'cogs'];   // the Hvers vegna card's drawings (src/ui/course.js)
+  'fling', 'farther', 'aim', 'over', 'lever', 'counter', 'tools', 'stack', 'crane', 'loop', 'ears', 'times', 'perimeter', 'cross', 'deal', 'equal', 'equal2', 'equal3', 'wheels', 'mirror', 'cogs', 'fair'];   // the Hvers vegna card's drawings (src/ui/course.js)
 
 /** The number on lesson `id`'s station on the course map: its chapter's letter and its number ('S2', '9'). @param {string} id */
 export function station(id) {
@@ -125,6 +125,7 @@ function stepProblems(step, line, steps) {
   if ((step.pass !== undefined || step.back) && !(back >= 0 && back <= steps.indexOf(step) && step.missed)) out.push(`${name}: a mark to reach needs a step to go back to (this or an earlier one) and a line for it`);
   if (step.done?.at && !onGrid({ c: step.done.at[0], r: step.done.at[1] })) out.push(`${name}: the square it asks for is on the lab's grid`);
   if (step.robot && !(step.robot.startsWith('example:') && EXAMPLES[step.robot.slice(8)])) out.push(`${name}: no ready robot ${step.robot}`);
+  if (step.card && !(step.card === 'spot' && step.place === 'hall' && step.done?.check === 'spotted')) out.push(`${name}: the set-ups card belongs to a step in the hall that waits for his taps`);
   return out;
 }
 
@@ -177,6 +178,7 @@ export function lessonProblems(l, text) {
     if (!choose.length && !flag) out.push(`band ${band}: a guess needs its choices`);
     if (flag && !(r.stage.tools?.tape && flag[0] >= 1 && flag[1] >= flag[0] && flag[1] <= 9 && line('squares')?.length === 2)) out.push(`band ${band}: a flag's guess needs the tape, 1 … 9 squares and its words for squares`);
     if (typeof line('ask') !== 'string' || choose.some(c => typeof line(`choices.${c}`) !== 'string')) out.push(`band ${band}: the guess needs its question and choices`);
+    if (r.predict.test && r.predict.test.length !== 2) out.push(`band ${band}: Hannes's test is the pins of two set-ups`);
     if (r.predict.answer && !choose.includes(r.predict.answer)) out.push('the answer must be one of the choices');
     if (r.predict.ranges && choose.some(c => !r.predict.ranges[c])) out.push(`band ${band}: a range for every choice`);
     if (r.predict.squares && !choose.every(c => r.predict.squares[c] && onGrid({ c: r.predict.squares[c][0], r: r.predict.squares[c][1] }))) out.push(`band ${band}: a square on the grid for every choice`);

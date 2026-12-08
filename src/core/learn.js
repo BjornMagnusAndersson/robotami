@@ -150,6 +150,7 @@ export const IDEAS = {
   measure: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
   predict: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
   momentum: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
+  fairTest: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
   tries: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
   chain: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
   program: { course: true, opens: [], hints: [], base: () => null, fix: () => '' },
