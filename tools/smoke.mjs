@@ -764,16 +764,18 @@ try {
   ok(await squares(page) > 0, `⬆ pressed as soon as the hall shows it drives the robot, wipe or no wipe (${await squares(page)} squares)`);
   // and the other way: back in the workshop the Námskort button answers a tap made while the wipe is still on its way out
   // (the tap on "Prófa" itself waits for the wipe to end: going to another place is only done one at a time)
-  const normal = await slowAnimations(page);
-  const back = await page.locator('#back').boundingBox();
-  await page.mouse.click(back.x + back.width / 2, back.y + back.height / 2);       // (by hand: a slowed button never counts as standing still)
-  await page.waitForFunction(() => document.body.dataset.place === 'shop' && !document.getElementById('veil').hidden && document.querySelector('#courseOpen')?.checkVisibility(), null, { timeout: 60000, polling: 100 });
-  const open = await page.locator('#courseOpen').boundingBox();
-  await page.mouse.click(open.x + open.width / 2, open.y + open.height / 2);
-  await normal();
-  ok(await page.locator('#course').isVisible(), 'a tap on Námskort made while the wipe is still leaving the hall opens the map');
-  await settled(page, 'shop');
-  await page.click('#course .panel-x');
+  {
+    const normal = await slowAnimations(page);
+    const back = await page.locator('#back').boundingBox();
+    await page.mouse.click(back.x + back.width / 2, back.y + back.height / 2);       // (by hand: a slowed button never counts as standing still)
+    await page.waitForFunction(() => document.body.dataset.place === 'shop' && !document.getElementById('veil').hidden && document.querySelector('#courseOpen')?.checkVisibility(), null, { timeout: 60000, polling: 100 });
+    const open = await page.locator('#courseOpen').boundingBox();
+    await page.mouse.click(open.x + open.width / 2, open.y + open.height / 2);
+    await normal();
+    ok(await page.locator('#course').isVisible(), 'a tap on Námskort made while the wipe is still leaving the hall opens the map');
+    await settled(page, 'shop');
+    await page.click('#course .panel-x');
+  }
 
   // 5b. Brautasmiðja (D-155, src/ui/arrange.js): the hall button with the crate over the squares opens it – the drive
   //     buttons step aside, the squares glow and Hannes says what to do. He drags the crate tower to a new square, drags
