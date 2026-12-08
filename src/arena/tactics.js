@@ -95,7 +95,7 @@ const FEINT = { far: 8.5, faces: 0.5, near: 6.5, swerve: 30, wide: 5, side: 75 }
 // within `high` units of the plug's height; gives up after `give` steps, and hunts again only `again` steps after a hunt
 const HUNT = {
   seen: -0.3, behind: -0.8, stuck: 1.5, clear: 0.9, near: 5.5, far: 17, closing: 4, orbit: 8.5, cone: 0.8, slow: 2, open: 0.7, pinch: 0.9, squeeze: 20, level: 0.6, runup: 8,
-  lost: -0.2, bump: 24, away: 30, tries: 2, high: 0.25, give: 240, again: 420,
+  lost: -0.2, bump: 24, away: 30, tries: 2, high: 0.25, give: 240, again: 420, guard: 1.5,
 };
 // the tools it hunts with, the hardest hitter first (src/arena/effects.js PUNCH)
 const HUNTERS = ['spinner', 'flipper', 'scoop', 'claw'];
@@ -223,12 +223,17 @@ function miss(m) {
   plan.tries++; plan.bump = 0; plan.going = false; plan.shut = undefined; plan.away = m.tick + HUNT.away;
 }
 
-/** The other robot's plug it hunts (an index into its sight's ports, −1: none left plugged in): the one that faces it most. @param {Mind} m */
+/**
+ * The other robot's plug it hunts (an index into its sight's ports, −1: none): of those still plugged in and not guarded
+ * – no tool of the other robot that works within HUNT.guard units of it (a claw or a flipper plate right by its plug
+ * would only grab or flip the hunter) – the one that faces it most.
+ * @param {Mind} m
+ */
 function plugFor(m) {
   let best = -1, most = -Infinity;
   m.them.ports.forEach((p, k) => {
-    const f = facing(m, p);
-    if (p.live && f > most) { most = f; best = k; }
+    const f = facing(m, p), guarded = m.them.tools.some(t => t.live && Math.hypot(t.x - p.x, t.y - p.y, t.z - p.z) < HUNT.guard);
+    if (p.live && !guarded && f > most) { most = f; best = k; }
   });
   return best;
 }
