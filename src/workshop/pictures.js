@@ -95,7 +95,8 @@ export function createPictures({ after }) {
   let busy = false;                                    // a picture is being made (one at a time)
   /** @type {Promise<void> | null} */
   let held = null;                                     // while the game is away from the workshop: a promise hold(false) fulfils (no picture is started)
-  let letGo = () => {};
+  /** @type {() => void} */
+  let release = () => {};                              // fulfils `held`
   let fitted = null;                                   // the canvas a robot's picture is cut and shrunk into (made the first time)
   /** @type {(value?: any) => void} */
   let cameBack = () => {};
@@ -263,8 +264,8 @@ export function createPictures({ after }) {
    * @param {boolean} on
    */
   function hold(on) {
-    if (on && !held) held = new Promise(done => { letGo = () => done(); });
-    else if (!on && held) { letGo(); held = null; }
+    if (on && !held) held = new Promise(done => { release = () => done(); });
+    else if (!on && held) { release(); held = null; }
   }
 
   return /** @satisfies {Sealed} */ ({
