@@ -117,6 +117,50 @@ export function hudProblems(page) {
   });
 }
 
+/**
+ * What is wrong with the test hall's buttons on a phone, as a list of messages: a button or meter that lies on another, a
+ * button off the screen, the arrows under 72 px or any other button under 60 (D-168), and – tray folded (open: false) – the
+ * buttons and meters covering more than 30 % of the screen (their boxes added up) or more than 10 % of the robot's
+ * place on the screen (taken from its plug rings: the box round them). On the small phones (under 300 000 px: the 72 px
+ * arrows alone are a tenth of an iPhone SE) it is 38 % and 22 %. Rings, the hill's marks, the seesaw's tap areas, his
+ * programs' panel and Brautasmiðja are not part of it.
+ * @param {any} page
+ * @param {{ open?: boolean }} [options]
+ */
+export function phoneHudProblems(page, { open = false } = {}) {
+  return page.evaluate(isOpen => {
+    const W = innerWidth, H = innerHeight, problems = [];
+    const name = el => (el.id ? `#${el.id}` : `${el.className.baseVal ?? el.className}${el.dataset.hold ?? el.dataset.planet ?? el.dataset.tool ?? el.dataset.pace ?? ''}`);
+    const boxes = [...document.querySelectorAll('#drive button, #drive #odometer, #drive .cell, #drive .m-read, #zoom, #gear, #hannesOrb')]
+      .filter(el => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !el.closest('.plug, .m-hill, #seesaw, #programPanel, #arrange'))
+      .map(el => [el, el.getBoundingClientRect()]).filter(([, r]) => r.width > 0);
+    let area = 0;
+    for (const [el, r] of boxes) {
+      area += r.width * r.height;
+      if (r.left < -1 || r.top < -1 || r.right > W + 1 || r.bottom > H + 1) problems.push(`${name(el)} is off the screen`);
+      const least = el.matches('[data-hold=up], [data-hold=down], [data-hold=left], [data-hold=right]') ? 71.5 : 59.5;
+      if (el.tagName === 'BUTTON' && (r.width < least || r.height < least)) problems.push(`${name(el)} is ${Math.round(r.width)}×${Math.round(r.height)}`);
+    }
+    for (const [i, [a, ra]] of boxes.entries()) {
+      for (const [b, rb] of boxes.slice(i + 1)) {
+        if (a.contains(b) || b.contains(a)) continue;
+        if (Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left) > 1 && Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top) > 1) problems.push(`${name(a)} overlaps ${name(b)}`);
+      }
+    }
+    if (isOpen) return problems;
+    const small = W * H < 300000;
+    if (area > (small ? 0.38 : 0.3) * W * H) problems.push(`the buttons cover ${Math.round(100 * area / (W * H))} % of the screen`);
+    const rings = [...document.querySelectorAll('#drive .plug')].filter(el => el.checkVisibility()).map(el => el.getBoundingClientRect());
+    if (rings.length) {
+      const robot = { left: Math.min(...rings.map(r => r.left)), top: Math.min(...rings.map(r => r.top)), right: Math.max(...rings.map(r => r.right)), bottom: Math.max(...rings.map(r => r.bottom)) };
+      const whole = (robot.right - robot.left) * (robot.bottom - robot.top);
+      const covered = boxes.reduce((sum, [, r]) => sum + Math.max(0, Math.min(r.right, robot.right) - Math.max(r.left, robot.left)) * Math.max(0, Math.min(r.bottom, robot.bottom) - Math.max(r.top, robot.top)), 0);
+      if (covered > (small ? 0.22 : 0.1) * whole) problems.push(`the buttons cover ${Math.round(100 * covered / whole)} % of the robot`);
+    }
+    return problems;
+  }, open);
+}
+
 /** Choose a world on the hall's gravity switch (earth, moon, mars): the switch shows only the chosen planet until it is tapped, so it is unfolded first when the planet is not in sight. */
 export async function planet(page, key) {
   const target = page.locator(`#gravity [data-planet=${key}]`);

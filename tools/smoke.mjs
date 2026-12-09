@@ -49,7 +49,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
-import { openChrome, newPage, waitReady, start, settled, holdDrive, holdGear, answerGate, openBuild, buildReady, showTile, sweepSockets, createFingers, pinch, orbit, tool, planet as pickPlanet, hudProblems } from './browser.mjs';
+import { openChrome, newPage, waitReady, start, settled, holdDrive, holdGear, answerGate, openBuild, buildReady, showTile, sweepSockets, createFingers, pinch, orbit, tool, planet as pickPlanet, hudProblems, phoneHudProblems } from './browser.mjs';
 import { PARTS } from '../src/parts/index.js';
 import { tabOf } from '../src/parts/registry.js';
 import { backupText, freshState, KEY } from '../src/core/save.js';
@@ -326,7 +326,7 @@ const layoutProblems = page => page.evaluate(() => {
   for (const el of document.querySelectorAll('button, .panel:not(#menu), #odometer, #labRow, #labBox')) {
     if (!seen(el) || (gate && !gate.contains(el))) continue;
     const r = el.getBoundingClientRect();
-    const least = el.closest('#menu') ? 43.5 : W > 600 && H > 500 ? 63.5 : 71.5;      // the grown-up menu's own controls follow Apple's 44 pt; an iPad's secondary buttons 64 px (the owner's call), a phone's 72
+    const least = el.closest('#menu') ? 43.5 : W > 600 && H > 500 ? 63.5 : document.body.dataset.place === 'hall' ? 59.5 : 71.5;      // the grown-up menu's own controls follow Apple's 44 pt; an iPad's secondary buttons 64 px (the owner's call), a phone's 72 – the hall's compact ones 60 (D-168; its arrows and tray stay 72: phoneHudProblems)
     if (el.tagName === 'BUTTON' && (r.width < least || r.height < least)) problems.push(`${name(el)} is ${Math.round(r.width)}×${Math.round(r.height)}`);
     if (scrolled(el) || floating(el)) continue;
     if (r.left < -1 || r.top < -1 || r.right > W + 1 || r.bottom > H + 1) problems.push(`${name(el)} is off the screen`);
@@ -2415,15 +2415,15 @@ try {
     const planetsSeen = () => page.evaluate(() => [...document.querySelectorAll('#gravity .planet')].filter(b => b.checkVisibility())
       .map(b => b.dataset.planet + (b.getAttribute('aria-pressed') === 'true' ? '*' : '')).join(' '));
     const folded = await planetsSeen();
-    await page.click('#gravity [data-planet=earth]');
+    await page.click('#toolbox');
     const unfolded = await planetsSeen();
-    await looks('test hall, planets unfolded');
+    await looks('test hall, the tray open');
     await page.click('#gravity [data-planet=moon]');
     const moon = await planetsSeen();
-    await page.click('#gravity [data-planet=moon]');
+    await page.click('#toolbox');
     await page.click('#gravity [data-planet=earth]');
-    ok(folded === 'earth*' && unfolded === 'earth* moon mars' && moon === 'moon*' && await planetsSeen() === 'earth*',
-      `${size}: the planets show the chosen one; a tap on it unfolds the others, a pick folds them (${folded} → ${unfolded} → ${moon})`);
+    ok(folded === '' && unfolded === 'earth* moon mars' && moon === '' && await page.locator('#gravity [data-planet=earth][aria-pressed=true]').count() === 1,
+      `${size}: the worlds are in the tray: ${JSON.stringify(folded)} folded, then ${unfolded} open; a pick folds it (${moon || 'folded'})`);
     /** How far apart the plug rings are on the screen (px): they follow the robot, so a nearer camera spreads them apart. */
     const spread = () => page.evaluate(() => {
       const at = [...document.querySelectorAll('#drive .plug:not([hidden])')].map(el => el.getBoundingClientRect()).map(r => [r.x + r.width / 2, r.y + r.height / 2]);
@@ -2443,10 +2443,10 @@ try {
     /** Which way the magnifier shows ('in' or 'out') and how far apart the plug rings are now. */
     const zoomed = async () => [await page.locator('#zoom').getAttribute('data-goes'), Math.round(await spread())];
     const near = await zoomed();
-    await page.click('#zoom');
+    await tool(page, '#zoom');                    // (the magnifier is in the tray in the hall)
     await page.waitForTimeout(1200);
     const far = await zoomed();
-    await page.click('#zoom');
+    await tool(page, '#zoom');
     await page.waitForTimeout(1200);
     const back = await zoomed();
     ok(near[0] === 'out' && far[0] === 'in' && far[1] > 0 && far[1] < near[1] * 0.8, `${size}: a tap on the magnifier backs away and its picture turns (${near} → ${far})`);
@@ -2487,7 +2487,7 @@ try {
     ok(await page.locator('#drive [data-hold=boost]').isHidden() && await page.locator('#drive [data-hold=horn]').isHidden(), `${size}: a robot without a booster or a horn has no boost or horn button`);
     await hold(page, 'armDown', 500);
     ok(await page.locator('#hannesText').textContent() === T.hannesSays.servoTip, `${size}: after moving the arm Hannes says how to pick a servo`);
-    await page.click('#servos [data-servo="1"]');
+    await page.click(width < 1000 ? '#servos .servo:visible' : '#servos [data-servo="1"]');     // (a phone shows only the chosen servo, a chip: a tap goes on to the next)
     ok(await chosen() === '1', `${size}: a tap picks servo 2`);
     await hold(page, 'armDown', 500);
     await hold(page, 'armUp', 500);
@@ -2579,12 +2579,12 @@ try {
     await page.context().close();
   }
 
-  // 23f. the measuring kit with all seven tools (every lesson done) on a phone: sideways, the seven kit buttons show whole,
-  //      72 px or more, overlapping nothing; upright they are folded into one toolbox button (they would cover the robot):
-  //      a tap opens the seven – whole, overlapping nothing – picking the stopwatch folds them away again and the
-  //      stopwatch is out (the toolbox glows gold)
-  for (const [width, height] of [[390, 844], [844, 390]]) {
-    const size = `${width}×${height}`, upright = width < height, kitState = freshState();
+  // 23f. the measuring kit with all seven tools (every lesson done) on a phone: the hall folds the seven into its tray (they
+  //      would cover the robot): closed, no tool button shows and nothing overlaps; a tap on the toolbox opens them all –
+  //      whole, 72 px, overlapping nothing; picking the stopwatch folds them away again and the stopwatch is out (the
+  //      toolbox glows gold); put away the same way
+  for (const [width, height] of [[390, 844], [844, 390], [667, 375]]) {
+    const size = `${width}×${height}`, kitState = freshState();
     for (const id of LESSONS.keys()) kitState.learning.lessons[id] = { t: 1, d: '2026-12-05' };
     page = await newPage(browser, { width, height, touch: true, date: QUIET_DAY });
     await seed(page, url, { [KEY]: JSON.stringify(kitState) });
@@ -2593,26 +2593,22 @@ try {
     await page.click('#test');
     await settled(page, 'hall');
     const shown = () => page.locator('#measure [data-tool]:visible').count();
-    if (upright) {
-      const p = await layoutProblems(page);
-      ok(await shown() === 0 && await page.locator('#measure .m-box').isVisible() && p.length === 0,
-        `${size} the hall with the measuring kit: one toolbox button, no tool buttons over the robot, buttons whole, ≥ 72 px, not overlapping${p.length ? ` (${p.slice(0, 4).join('; ')})` : ''}`);
-      await page.click('#measure .m-box');
-      const open = await layoutProblems(page);
-      ok(await shown() === 7 && open.length === 0, `${size} a tap on the toolbox opens all seven tools, whole, ≥ 72 px, not overlapping${open.length ? ` (${open.slice(0, 4).join('; ')})` : ''}`);
-      await page.screenshot({ path: 'tools/out/hud-polish/toolbox-open.png' });
-      await page.click('#measure [data-tool=clock]');
-      await page.waitForTimeout(600);
-      ok(await shown() === 0 && await page.locator('#measure [data-tool=clock]').getAttribute('aria-pressed') === 'true' && await page.locator('#measure .m-box').getAttribute('aria-pressed') === 'true',
-        `${size} picking the stopwatch folds the tools away and puts it out (the toolbox glows)`);
-      await page.click('#measure .m-box');
-      await page.click('#measure [data-tool=clock]');
-      await page.waitForTimeout(400);
-      ok(await page.locator('#measure [data-tool=clock]').getAttribute('aria-pressed') === 'false' && await shown() === 0, `${size} the same way it is put away again`);
-    } else {
-      const p = await layoutProblems(page);
-      ok(await shown() === 7 && await page.locator('#measure .m-box').isHidden() && p.length === 0, `${size} the hall with all seven measuring tools: ${await shown()} kit buttons, no toolbox, buttons whole, ≥ 72 px, not overlapping${p.length ? ` (${p.slice(0, 4).join('; ')})` : ''}`);
-    }
+    const gold = () => page.locator('#toolbox').evaluate(el => getComputedStyle(el).color === 'rgb(255, 194, 71)');
+    const p = await layoutProblems(page);
+    ok(await shown() === 0 && await page.locator('#toolbox').isVisible() && p.length === 0,
+      `${size} the hall with the measuring kit: one toolbox button, no tool buttons over the robot, buttons whole, ≥ 60 px, not overlapping${p.length ? ` (${p.slice(0, 4).join('; ')})` : ''}`);
+    await page.click('#toolbox');
+    const open = await layoutProblems(page);
+    ok(await shown() === 7 && open.length === 0, `${size} a tap on the toolbox opens all seven tools, whole, ≥ 60 px, not overlapping${open.length ? ` (${open.slice(0, 4).join('; ')})` : ''}`);
+    await page.screenshot({ path: 'tools/out/hud-polish/toolbox-open.png' });
+    await page.click('#measure [data-tool=clock]');
+    await page.waitForTimeout(600);
+    ok(await shown() === 0 && await page.locator('#measure [data-tool=clock]').getAttribute('aria-pressed') === 'true' && await gold(),
+      `${size} picking the stopwatch folds the tools away and puts it out (the toolbox glows)`);
+    await page.click('#toolbox');
+    await page.click('#measure [data-tool=clock]');
+    await page.waitForTimeout(400);
+    ok(await page.locator('#measure [data-tool=clock]').getAttribute('aria-pressed') === 'false' && await shown() === 0, `${size} the same way it is put away again`);
     await page.context().close();
   }
 
@@ -2634,7 +2630,7 @@ try {
     const wrong = async () => (await layoutProblems(page)).filter(p => !p.startsWith('#hannesOrb overlaps #hannesName'));
     let p = await wrong();
     ok(p.length === 0, `${size} the hall with the kit, Brautasmiðja, the garden and the throw button: whole, ≥ 72 px, not overlapping${p.length ? ` (${p.slice(0, 4).join('; ')})` : ''}`);
-    for (const opener of ['#measure .m-box', '#toolbox']) if (await page.locator(opener).isVisible()) await page.click(opener);   // (upright phone: the kit's box; iPad: the toolbox; sideways phone: none)
+    if (await page.locator('#toolbox').isVisible()) await page.click('#toolbox');   // (the kit is in the toolbox, on an iPad and on a phone)
     await page.click('#measure [data-tool=table]');
     await page.waitForTimeout(1200);
     p = await wrong();
@@ -2699,6 +2695,116 @@ try {
         await page.context().close();
       }
     }
+  }
+
+  // 23p. the hall on a phone, the robot first (the owner on his phone: "more buttons than screen and robot"): on every phone
+  //       shape and with every kind of robot – the starter, two arms and a claw, plain wheels, and one with everything
+  //       (booster, horn, Kastari, pen) – nothing lies on anything, the arrows are 72 px and the rest 60 or more, the
+  //       buttons cover under 30 % of the screen and under 10 % of the robot's place; the dance, programs, horn, worlds,
+  //       garden, Brautasmiðja, tidy, magnifier and the measuring tools are all in ONE tray ("more"): opened, every one
+  //       is whole and in sight with nothing on anything (what the sheet covers rests); the speed switch is one button
+  //       (a tap swaps snail and hare) and two arms have one chip that goes on to the next arm; each tray button works
+  {
+    const wrist = { ...BUILDS.wristArm(), id: 'r000', name: 'Prufa' };
+    const lookAlike = BUILDS.showCar();
+    const everything = { ...lookAlike, id: 'r000', name: 'Prufa',
+      parts: [...lookAlike.parts.filter(p => p.part !== 'flag' && p.part !== 'eye-screen'),
+        { n: 12, part: 'booster', on: [1, 'top-back-right'], turn: 0 }, { n: 13, part: 'thrower', on: [2, 'top'], turn: 0 }, { n: 14, part: 'pen-arm', on: [1, 'front'], turn: 0 }] };
+    const robots = { starter: null, 'two arms and a claw': wrist, 'plain wheels': { ...BUILDS.plateCar(), id: 'r000', name: 'Prufa' }, everything };
+    for (const [width, height] of [[390, 844], [844, 390], [667, 375], [375, 667]]) {
+      const size = `${width}×${height}`;
+      for (const [what, robot] of Object.entries(robots)) {
+        const kitState = freshState();
+        for (const id of LESSONS.keys()) kitState.learning.lessons[id] = { t: 1, d: '2026-12-05' };
+        kitState.lab.shelf = sampleShelf(3);
+        kitState.settings.vibration = 2;
+        page = await newPage(browser, { width, height, touch: true, date: QUIET_DAY });
+        await page.addInitScript(() => { window.buzzes = []; navigator.vibrate = pattern => { window.buzzes.push(pattern.join()); return true; }; });   // (the honk is felt: listen for it)
+        await seed(page, url, { [KEY]: JSON.stringify({ ...kitState, ...(robot && { robots: [robot] }) }) });
+        await start(page);
+        await page.waitForTimeout(800);
+        await page.click('#test');
+        await settled(page, 'hall');
+        await page.waitForTimeout(1500);
+        let problems = await phoneHudProblems(page);
+        ok(problems.length === 0, `${size} ${what}: nothing on anything, arrows ≥ 72 px, the rest ≥ 60, < 30 % of the screen, < 10 % of the robot${problems.length ? ` (${problems.slice(0, 4).join('; ')})` : ''}`);
+        ok(await page.locator('#drive .pace:visible').count() === 1, `${size} ${what}: the speed switch is one button`);
+        await page.click('#toolbox');
+        const inTray = await page.evaluate(() => ['#dance', '#garden', '#arrangeOpen', '#tidy', '#zoom', '#programs', '[data-planet=earth]', '[data-planet=moon]', '[data-planet=mars]', '[data-hold=horn]',
+          ...['tape', 'clock', 'table', 'drop', 'scale', 'jump', 'hill'].map(k => `[data-tool=${k}]`)].filter(sel => {
+          const el = document.querySelector(sel);
+          return el && el.checkVisibility() && el.getBoundingClientRect().width >= 59.5;
+        }).length);
+        problems = await phoneHudProblems(page, { open: true });
+        const horn = await page.locator('#drive [data-hold=horn]:not([hidden])').count();
+        ok(inTray === 16 + horn && problems.length === 0, `${size} ${what}: the open tray shows its ${inTray} buttons, whole and clear of everything${problems.length ? ` (${problems.slice(0, 4).join('; ')})` : ''}`);
+        await page.screenshot({ path: `tools/out/phone-hud/${size}-${what.replaceAll(' ', '-')}-open.png` });
+        await page.click('#toolbox');
+        await page.screenshot({ path: `tools/out/phone-hud/${size}-${what.replaceAll(' ', '-')}.png` });
+        if (what === 'two arms and a claw') {
+          const chip = () => page.locator('#drive .servo:visible').allTextContents();
+          const first = await chip();
+          await page.click('#drive .servo:visible');
+          await page.waitForTimeout(200);
+          const second = await chip();
+          await page.click('#drive .servo:visible');
+          await page.waitForTimeout(200);
+          ok(first.join() === '1' && second.join() === '2' && (await chip()).join() === '1', `${size}: the two arms have one chip that goes on to the next arm (${first} → ${second} → ${await chip()})`);
+        }
+        if (what === 'everything') {
+          const paceNow = () => page.locator('#drive .pace[aria-pressed=true]').getAttribute('data-pace');
+          const hare = await paceNow();
+          await page.click('#drive .pace:visible');
+          const snail = await paceNow();
+          await page.click('#drive .pace:visible');
+          ok(hare === 'fast' && snail === 'slow' && await paceNow() === 'fast', `${size}: a tap on the speed switch swaps hare and snail (${hare} → ${snail} → ${await paceNow()})`);
+          await page.evaluate(() => { window.buzzes = []; });
+          await page.click('#toolbox');
+          await holdDrive(page, 'horn', 200);
+          await page.waitForTimeout(300);
+          ok(await page.evaluate(() => window.buzzes.filter(b => b === '25,30,60').length) >= 1, `${size}: the horn in the tray honks`);
+          await tool(page, '[data-planet=moon]');
+          ok(await page.locator('#gravity [data-planet=moon][aria-pressed=true]').count() === 1 && !await page.locator('#drive').evaluate(el => el.classList.contains('tools')), `${size}: a world picked in the tray: the Moon, and the tray folds`);
+          await tool(page, '#garden');
+          ok(await page.locator('#gardenCard:not([hidden])').count() === 1, `${size}: the garden opens from the tray`);
+          await page.click('#gardenCard .gd-close');
+          await tool(page, '#dance');
+          ok(await page.locator('#drive.dancing').count() === 1 && await page.locator('#dance').isVisible() && (await phoneHudProblems(page, { open: true })).length === 0, `${size}: dancing: the dance button – now "stop" – stands where "more" was, clear of everything`);
+          await page.click('#dance');
+          ok(await page.locator('#drive.dancing').count() === 0 && await page.locator('#toolbox').isVisible(), `${size}: "stop" ends the dance and "more" is back`);
+        }
+        ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `${size} ${what}: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+        await page.context().close();
+      }
+    }
+  }
+
+  // 23q. a lesson step about the worlds on a phone (Vogin, c7-scale: "pick the Moon"): the tray opens by itself so the worlds
+  //      are in sight and Hannes can point at the Moon; a pick moves on to Mars, and the tray is open for that step too
+  {
+    const jobState = freshState();
+    for (const id of LESSONS.keys()) if (id !== 'c7-scale') jobState.learning.lessons[id] = { t: 1, d: '2026-12-05' };
+    page = await newPage(browser, { width: 390, height: 844, touch: true, date: QUIET_DAY });
+    await seed(page, url, { [KEY]: JSON.stringify(jobState) });
+    await start(page);
+    await page.waitForTimeout(800);
+    await page.click('#courseOpen');
+    await page.click('#course [data-lesson="c7-scale"]');
+    await page.click('#lessonGo');
+    await page.locator('#lessonGuess:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+    await page.click('#lessonGuess [data-choice] >> nth=0');            // (the guess card first; then the lesson goes to the hall by itself)
+    await settled(page, 'hall');
+    const said = key => page.waitForFunction(text => document.querySelector('#hannesText')?.textContent === text, T.lessons['c7-scale'].steps[key], { timeout: 60000 }).then(() => true, () => false);
+    ok(await said('moon'), 'c7-scale on a phone: Hannes asks for the Moon');
+    await page.waitForTimeout(1200);
+    const moon = await page.locator('#drive [data-planet=moon]').isVisible(), tray = await page.locator('#drive.tools').count();
+    ok(moon && tray === 1 && (await phoneHudProblems(page, { open: true })).length === 0, `c7-scale on a phone: the tray opened by itself, the Moon is in sight and nothing lies on anything (moon ${moon}, tray ${tray})`);
+    await page.click('#drive [data-planet=moon]');
+    ok(await said('mars'), 'c7-scale on a phone: the Moon picked, Hannes asks for Mars');
+    await page.waitForTimeout(1200);
+    ok(await page.locator('#drive [data-planet=mars]').isVisible(), 'c7-scale on a phone: the tray is open for Mars too');
+    ok((await codes(page)).length === 0 && consoleErrors(page).length === 0, `c7-scale on a phone: no error codes or console errors (${await codes(page)} ${consoleErrors(page).slice(0, 2)})`);
+    await page.context().close();
   }
 
   // 23g3. the workshop's top row (the owner: "the Námskort button sits on top of today's wish", B-089): the gear, the magnifier,
@@ -4314,7 +4420,7 @@ try {
     await settled(page, 'hall');
     /** What the program panel shows: hidden, its state, how many cards, the chosen one. */
     const panel = () => page.evaluate(() => { const p = document.getElementById('programPanel'); return { open: !p.hidden, state: p.dataset.state, cards: Number(p.dataset.cards), chosen: Number(p.dataset.chosen) }; });
-    if (!phone) await page.click('#toolbox');
+    await page.click('#toolbox');
     ok(await page.locator('#programs').isVisible() && !(await panel()).open, `${size}: the hall has the program button, its cards closed`);
     await tool(page, '#programs');
     let p = await panel();

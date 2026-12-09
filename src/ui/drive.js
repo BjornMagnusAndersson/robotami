@@ -1,11 +1,13 @@
 // @ts-check
 /* ---------------------------------------------------------------
    The drive buttons in the test hall (styles in drive.css; an iPad's layout – everything along the edges, the middle free,
-   the rarely used buttons in a toolbox – in hall-hud.css):
+   the rarely used buttons in a toolbox – in hall-hud.css; a phone's – the robot first, the arrows, arm and claw on the
+   screen, everything else in one tray – in phone.css):
    - a cross of big arrows for the left thumb: hold to drive, let go
      to stop. Each button follows its own finger, so forward and left
      can be held together (two thumbs) – but one finger does it all.
-   - the speed switch over the cross (a phone: in its top corners): a snail (Hægt: the
+   - the speed switch over the cross (a phone: one button in the cross's top-left corner that shows the chosen
+     speed, a tap swaps it): a snail (Hægt: the
      arrows drive at half speed – for careful jobs) and a hare (Hratt:
      full speed); the chosen one glows. A stopwatch try that is driven
      on the snail holds it there: the snail shows with the arrows, the
@@ -14,7 +16,8 @@
      move, let go and it stays where it is.
    - the servo picker beside the arm buttons (only for a robot with
      more than one servo): a big number button per servo in its own
-     colour (servoColor); the arm buttons move the chosen one (D-062).
+     colour (servoColor); the arm buttons move the chosen one (D-062). A phone
+     shows only the chosen one, a small chip: a tap goes on to the next servo.
    - the buttons the robot's parts add: boost (a booster, the part
      "Loftþota": hold it and the boosters blow; it shows how much air is
      left in the tank and fills up again when let go, src/sim/boost.js),
@@ -41,13 +44,15 @@
      button (opens the garden's card, src/ui/garden.js; three small
      pips under it light up with this round's stars) and the way back
      to the workshop, top right.
-   - the toolbox (an iPad, src/ui/hall-hud.css): the buttons he uses now
+   - the toolbox (an iPad, src/ui/hall-hud.css; on a phone it is "more", src/ui/phone.css): the buttons he uses now
      and then – Brautasmiðja, the garden, tidy, dance, his programs and the
-     measuring tools – are folded into it along the right edge: a tap
-     opens them, picking one or a tap anywhere else folds them. It glows
+     measuring tools, and on a phone also the worlds, the horn and the magnifier – are folded into it: a tap
+     opens them (an iPad: along the edge; a phone: a sheet that covers what is under it, which rests meanwhile),
+     picking one or a tap anywhere else folds them. A lesson step about the worlds or the horn only opens a
+     phone's tray by itself. It glows
      gold while something from it is out, and sleeps in a lesson that wakes
      none of them. While the robot dances, the dance button (now "stop")
-     stands in its place. A phone shows every button in its own place.
+     stands in its place.
    - the gravity switch: three planets – Earth, the Moon, Mars – the
      chosen one glows (bottom middle). It is folded to the chosen planet:
      a tap on it unfolds the other two, a tap on one of them picks it and
@@ -75,6 +80,7 @@ import { ICONS, iconSvg } from './icons.js';
 import { servoColor } from '../gfx/paint.js';
 import { allow } from '../learn/allow.js';
 import { lull } from './asleep.js';
+import { cssNumber } from './layout.js';
 
 const MOST_CELLS = 4;                                    // the most power meters shown
 const STEPS = 20;                                        // a meter's bars move in this many steps (the page changes only then)
@@ -91,11 +97,17 @@ export const SLOW = 0.5;
  */
 export const paceOf = (slow, creep) => Math.min(slow ? SLOW : 1, creep);
 
-// each hold button's name in the lesson gate (src/learn/allow.js BUTTONS)
-// the buttons folded into the toolbox on an iPad (src/ui/hall-hud.css): a tap on one of them folds it again
-const FOLDED = '#arrangeOpen, #garden, #tidy, #dance, #programs, #measure [data-tool]';
+// the buttons folded into the toolbox on an iPad (src/ui/hall-hud.css) and, with a few more, into a phone's "more" tray
+// (src/ui/phone.css): a tap on one of them folds it again. The magnifier (it lives beside the gear) and the planets and
+// the horn are in the tray only on a phone.
+const FOLDED = '#arrangeOpen, #garden, #tidy, #dance, #programs, #measure [data-tool], #zoom, .planet, [data-hold=horn]';
 const FOLDED_NAMES = ['arrange', 'garden', 'tidy', 'dance', 'programs'];   // their names in the lesson gate (the measuring tools have none: a lesson sets its tools out itself)
+const PHONE_FOLDED_NAMES = ['planets', 'horn'];                            // …and the ones only a phone folds in
 
+/** True when the page has its phone layout (src/ui/phone.css sets --phone). */
+const onPhone = () => cssNumber('--phone') > 0;
+
+// each hold button's name in the lesson gate (src/learn/allow.js BUTTONS)
 const GATE = { up: 'drive', down: 'drive', left: 'drive', right: 'drive', armUp: 'arm', armDown: 'arm', open: 'claw', close: 'claw', boost: 'boost', horn: 'horn', throw: 'throw', tilt: 'tilt', drop: 'drop', letgo: 'letgo' };
 
 /** A hold button: icon `name`, data-hold key, label for screen readers, its name in the lesson gate. */
@@ -171,8 +183,7 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
 <button id="toolbox" aria-expanded="false" aria-label="${T.drive.toolbox}">${iconSvg('toolbox')}</button>
 <div id="gravity" role="group" data-allow="planets" aria-label="${T.drive.gravity}">${Object.keys(T.planets).map(key =>
   `<button class="planet" data-planet="${key}" aria-pressed="false">${iconSvg(key)}<span>${T.planets[key]}</span></button>`).join('')}</div>
-<div id="cells" role="group" aria-label="${T.drive.power}"></div>
-<div id="odometer" data-squares="0">${iconSvg('wheel')}<b>0</b><span>${byCount(T.drive.squares, 0)}</span></div>
+<div id="gauges"><div id="odometer" data-squares="0">${iconSvg('wheel')}<b>0</b><span>${byCount(T.drive.squares, 0)}</span></div><div id="cells" role="group" aria-label="${T.drive.power}"></div></div>
 <div class="plugs" data-allow="plugs"></div>
 <div class="ghost-tag" hidden>${iconSvg('ghost')}<span>${T.drive.ghost}</span></div>`;
   document.getElementById('stage').after(root);
@@ -222,7 +233,12 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
       b.classList.remove('on');
     }
     planetSwitch.classList.toggle('open', lessonPlanets());
-    toolbox.classList.toggle('asleep', !FOLDED_NAMES.some(allow.button));   // (nothing in it is awake: it sleeps too)
+    root.classList.toggle('lesson', allow.held);
+    toolbox.classList.toggle('asleep', !foldedNames().some(allow.button));   // (nothing in it is awake: it sleeps too)
+    const lessonTray = onTray();                          // a phone: a step about the tray's buttons only opens the tray itself
+    if (lessonTray) unfoldTools(true);
+    else if (trayOpenedByLesson) unfoldTools(false);
+    trayOpenedByLesson = lessonTray;
     update();
   }
   const quiet = allow.onChange(gateChanged);
@@ -250,20 +266,39 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
       planetSwitch.classList.toggle('open', unfold || lessonPlanets());
     });
   }
-  // the toolbox (an iPad, src/ui/hall-hud.css): the buttons he uses now and then are folded into it – a tap opens them
-  // along the edge, picking one (or a tap anywhere else) folds them again. A phone shows them all in their own places.
+  // the toolbox (an iPad, src/ui/hall-hud.css) or "more" (a phone, src/ui/phone.css): the buttons he uses now and then are folded
+  // into it – a tap opens them, picking one (or a tap anywhere else) folds them again.
   const toolbox = root.querySelector('#toolbox');
-  /** Open the toolbox (on) or fold it. @param {boolean} on */
-  const unfoldTools = on => { root.classList.toggle('tools', on); toolbox.setAttribute('aria-expanded', String(on)); };
+  let trayOpenedByLesson = false;                        // the tray was opened by a lesson step (it stays open as long as the step lasts)
+  /** The names in the lesson gate of the buttons the toolbox holds on this screen. */
+  const foldedNames = () => (onPhone() ? [...FOLDED_NAMES, ...PHONE_FOLDED_NAMES] : FOLDED_NAMES);
+  /** True while a lesson step on a phone is about the tray's own buttons (the planets, the horn) and not about driving: the tray stays open for it. */
+  const onTray = () => onPhone() && allow.held && PHONE_FOLDED_NAMES.some(allow.button) && !allow.button('drive');
+  /** Open the toolbox (on) or fold it; opening it lets go of every hold button (a phone's tray covers them). @param {boolean} on */
+  const unfoldTools = on => {
+    if (on) letGo();
+    root.classList.toggle('tools', on);
+    toolbox.setAttribute('aria-expanded', String(on));
+  };
   toolbox.addEventListener('click', () => unfoldTools(!root.classList.contains('tools')));
-  root.addEventListener('click', e => { if ((/** @type {Element} */ (e.target)).closest(FOLDED)) unfoldTools(false); });
+  /** Picking something from the toolbox folds it again (not while a lesson step keeps the tray open). @param {Event} e */
+  const foldPicked = e => { if ((/** @type {Element} */ (e.target)).closest(FOLDED) && !onTray()) unfoldTools(false); };
   /** A finger down anywhere but on the toolbox or what is in it folds the toolbox. @param {Event} e */
-  const foldAway = e => { if (!(/** @type {Element} */ (e.target)).closest(`#toolbox, ${FOLDED}`)) unfoldTools(false); };
+  const foldAway = e => { if (!(/** @type {Element} */ (e.target)).closest(`#toolbox, ${FOLDED}`) && !onTray()) unfoldTools(false); };
+  document.addEventListener('click', foldPicked);
   document.addEventListener('pointerdown', foldAway, true);
-  toolbox.classList.toggle('asleep', !FOLDED_NAMES.some(allow.button));
+  root.classList.toggle('lesson', allow.held);
+  toolbox.classList.toggle('asleep', !foldedNames().some(allow.button));
+  if (onTray()) { unfoldTools(true); trayOpenedByLesson = true; }
   root.querySelector('#back').addEventListener('click', onBack);
   const paces = [...root.querySelectorAll('.pace')];
-  for (const b of paces) b.addEventListener('click', () => onPace(/** @type {HTMLElement} */ (b).dataset.pace === 'slow'));
+  // a phone shows only the chosen speed's button (outside a lesson), so a tap on it swaps the speed: one switch, not two
+  for (const b of paces) {
+    b.addEventListener('click', () => {
+      const slow = /** @type {HTMLElement} */ (b).dataset.pace === 'slow';
+      onPace(onPhone() && !allow.held && b.getAttribute('aria-pressed') === 'true' ? !slow : slow);
+    });
+  }
 
   const odometer = root.querySelector('#odometer'), count = odometer.querySelector('b'), word = odometer.querySelector('span');
   const picker = root.querySelector('#servos'), boost = root.querySelector('[data-hold=boost]'), horn = root.querySelector('[data-hold=horn]');
@@ -277,11 +312,11 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
   let placed = '';                                       // which extras were out when they were last placed
   /** Give the extras that are out their places in the row (three to a row): called whenever one comes or goes. */
   function placeExtras() {
-    const out = extras.filter(el => !el.hidden);
+    const out = extras.filter(el => !el.hidden && !(el === horn && onPhone()));   // (a phone folds the horn into its tray)
     const now = out.map(el => el.id || el.dataset.hold).join();
     if (now === placed) return;
     placed = now;
-    out.forEach((el, i) => { el.style.setProperty('--slot', String(i % 3)); el.style.setProperty('--xrow', String(Math.floor(i / 3))); el.dataset.row = String(Math.floor(i / 3)); });
+    out.forEach((el, i) => { el.style.setProperty('--slot', String(i % 3)); el.style.setProperty('--xrow', String(Math.floor(i / 3))); el.dataset.row = String(Math.floor(i / 3)); el.dataset.at = String(i); });
   }
   const plugLayer = root.querySelector('.plugs'), cellBox = root.querySelector('#cells'), tag = /** @type {HTMLElement} */ (root.querySelector('.ghost-tag'));
   let cells = [];                                        // per power meter: its element and its two bars' (orka, load), and what they show now (o, l, state)
@@ -294,7 +329,7 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
     root,
 
     /** Take the buttons off the page (the test drive is ending); they no longer hear the lesson gate. */
-    remove() { quiet(); document.removeEventListener('pointerdown', foldAway, true); root.remove(); },
+    remove() { quiet(); document.removeEventListener('pointerdown', foldAway, true); document.removeEventListener('click', foldPicked); root.remove(); },
 
     /** Show or hide the buttons. Hiding lets go of everything (nothing keeps driving in the workshop). */
     show(on) {
@@ -361,7 +396,8 @@ export function createDriveUI({ onReset, onBack, onPlug, onDance, onTidy, onGrav
       for (const b of picker.querySelectorAll('button')) {
         const i = Number(b.dataset.servo);
         b.style.setProperty('--servo', `#${servoColor(i + 1).toString(16).padStart(6, '0')}`);
-        b.addEventListener('click', () => onServo(i));
+        // a phone shows only the chosen servo's button (a small chip): a tap on it goes on to the next one
+        b.addEventListener('click', () => onServo(onPhone() && b.getAttribute('aria-pressed') === 'true' ? (i + 1) % count : i));
       }
     },
 

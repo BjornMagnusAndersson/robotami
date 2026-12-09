@@ -287,8 +287,20 @@ body[data-place=shop] #test { display: flex; animation: rise-in .5s ease both; }
 #drive .ghost-tag[hidden] { display: none; }
 #drive .ghost-tag .icon { width: 30px; height: 30px; }
 
-/* the toolbox button (an iPad: hall-hud.css) */
-#toolbox { display: none; }
+/* the toolbox button: an iPad's toolbox and a phone's "more" (placed by hall-hud.css and phone.css); cyan, gold while
+   something from it is out. A robot that dances takes it away: the dance button, now "stop", stands in its place */
+#toolbox {
+  display: none; place-items: center; min-width: 0; min-height: 0; padding: 0; border-radius: 18px; color: var(--cyan-hi); background: var(--panel);
+  border: 2px solid rgba(63, 216, 255, .6); box-shadow: 0 0 16px rgba(63, 216, 255, .22);
+}
+#toolbox[aria-expanded=true], #drive:has(#measure [data-tool][aria-pressed=true], #programPanel:not([hidden])) #toolbox, body:has(#gardenCard:not([hidden])) #toolbox {
+  color: var(--gold); border-color: var(--gold); background-color: rgba(60, 44, 8, .85);
+  box-shadow: 0 0 22px rgba(255, 194, 71, .5), inset 0 0 16px rgba(255, 194, 71, .22);
+}
+#drive.dancing #toolbox { display: none; }
+
+/* the power meters and the squares meter: a phone puts them in one box (phone.css) */
+#gauges { display: contents; }
 
 /* the power meters (one per power source), top left under Hannes: ⚡ strength, a battery that empties (Orka) and a bar
    of how much is asked of it now (Afl) with a mark where it is full. Sagging: amber. A resting fuse: red, the bar
