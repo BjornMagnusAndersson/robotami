@@ -208,14 +208,16 @@ export function createDelivery({ game, shop, camera, orbit, hannes, paint, build
     /**
      * Hannes points at the crate, if a gift is waiting in it (not while he paints or wires, and only when his manners
      * allow: src/core/help.js). When the crate is outside the picture (the camera turned away), the camera glides over
-     * for a look at it and back to the robot (not with calm motion).
+     * for a look at it and back to the robot (not with calm motion). False when Hannes was still talking (the caller
+     * tries again a little later: main.js whenQuiet), true otherwise.
      */
     remind() {
-      if (!crate.waiting || modes.now) return;
-      if (!hannes.tip('tip', 'delivery', { icon: 'crate', target: pointAt(badge) })) return;
-      if (calm() || Math.abs(crate.over(point, 0).project(camera).x) < 0.85) return;
+      if (!crate.waiting || modes.now) return true;
+      if (!hannes.tip('tip', 'delivery', { icon: 'crate', target: pointAt(badge) })) return !hannes.talking();
+      if (calm() || Math.abs(crate.over(point, 0).project(camera).x) < 0.85) return true;
       orbit.follow(aim);
       setTimeout(() => { if (!gift) orbit.follow(shop.view.target); }, GLANCE_MS);
+      return true;
     },
     /** Every frame in the workshop: move the crate's show along and keep the badge over the crate (or at the screen's edge). */
     update(dt) {

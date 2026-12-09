@@ -338,20 +338,31 @@ async function boot() {
     showDone();
     if (!skipped) { hannes.say('success', 'assembled', { icon: 'robot' }); playFanfare('built'); }
     placeMusic('shop');                                  // the workshop radio (after the fanfare)
-    setTimeout(() => { if (here === places.shop) delivery.remind(); }, 3000);
-    setTimeout(nudgeTest, 7000);
+    setTimeout(whenQuiet, 3000, () => here !== places.shop || delivery.remind());
+    setTimeout(whenQuiet, 7000, nudgeTest, () => wish.arrived());
   }
 
   /**
-   * Hannes's nudge to press Prófa (or, once he knows it, the wish of the day). A line still on his chip (a cheer for a
-   * find) is not covered: the nudge tries again every 3 s, up to 10 times, then gives way to the wish.
+   * One of Hannes's unasked nudges: `attempt()` tries it and answers true when it is done with (said, or nothing to
+   * say) and false when a line was still on his chip – a nudge never covers his cheer for a find (src/core/help.js).
+   * Then it tries again every 3 s, up to 10 times, and after that gives up (`giveUp`).
+   * @param {() => boolean} attempt
+   * @param {() => void} [giveUp]
    * @param {number} [tries]
    */
-  function nudgeTest(tries = 0) {
-    if (here !== places.shop || modes.now || delivery.count) return;
-    if (hannes.tip('tip', 'pressTest', { icon: 'wheel', target: pointAt($('test')) })) return;
-    if (hannes.talking() && tries < 10) setTimeout(nudgeTest, 3000, tries + 1);
-    else wish.arrived();
+  function whenQuiet(attempt, giveUp = () => {}, tries = 0) {
+    if (attempt()) return;
+    if (tries < 10) setTimeout(whenQuiet, 3000, attempt, giveUp, tries + 1);
+    else giveUp();
+  }
+
+  /** Hannes's nudge to press Prófa, or – once he knows it (the nudge doesn't come) – the wish of the day; false while he is still talking. */
+  function nudgeTest() {
+    if (here !== places.shop || modes.now || delivery.count) return true;
+    if (hannes.tip('tip', 'pressTest', { icon: 'wheel', target: pointAt($('test')) })) return true;
+    if (hannes.talking()) return false;
+    wish.arrived();
+    return true;
   }
 
   let pace = paceFor(0);                                // how calmly the place is drawn right now (core/pace.js)
