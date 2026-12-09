@@ -9,7 +9,9 @@
    - his robot keeps using the tools he gave it all fight long: the flipper and every arm (one arm, two arms with a
      flipper, two arms alone), in the first round and the last, and no arm twitches on the spot (it swings all the way);
    - a part knocked off a robot (a bolted one, or a moving piece like a wheel) lies loose on the canvas and stays there
-     when its robot drives away, and is drawn where it lies however its robot's nodes are placed (the replay, the photo);
+     when its robot drives away, and is drawn where it lies however its robot's nodes are placed (the replay, the photo) or
+   its character moves it (a taunt, a spin); a knocked-off mask or cape too, also while the next round is made, and it
+   is back on its robot after;
    - things happen to the robots that he can see: a piece knocked off, a plug popped out or a flat tyre in most fights of
      his build (the starter robot's claw knocks less: against Krabbi a damage moment comes in only a few fights). */
 import { test } from 'node:test';
@@ -23,7 +25,9 @@ import { TOP, HALF, edgeOf } from '../../src/arena/ring.js';
 import { robotByName } from '../fight.mjs';
 import { createFallen } from '../../src/gfx/fallen.js';
 import { pieceOf } from '../../src/parts/build.js';
-import { Box3, Vector3 } from 'three/webgpu';
+import { Box3, Group, Matrix4, Quaternion, Vector3 } from 'three/webgpu';
+import { createGadgets } from '../../src/gfx/gadgets.js';
+import { createCharacter, MOVES } from '../../src/gfx/character.js';
 
 const FOES = ['kubbur', 'krabbi', 'flippi'];
 const SINK = { under: 0.2, deep: 0.45 };   // units: a piece's middle this far under the canvas, or pressed this deep into it, is sinking
@@ -212,14 +216,75 @@ test('a part knocked off lies on the canvas and does not follow its robot: a bol
   const drawn = () => { built.group.updateWorldMatrix(true, true); return box.setFromObject(piece).getCenter(at).clone(); };
   const bolted = piece.position.clone();
   mine.sync(1);
-  fallen.place(built, mine.debris);
+  fallen.note(built, mine.debris);
+  fallen.place();
   const first = drawn();
   assert.ok(first.distanceTo(vec(loose.worldCom())) < 1, `drawn where its piece lies (${first.distanceTo(vec(loose.worldCom())).toFixed(2)} off)`);
   built.bodies[0].node.position.add(new Vector3(5, 0, 3));                      // (the replay draws the robot somewhere else)
   assert.ok(drawn().distanceTo(first) > 4, 'with nothing done a part still goes with the node of its robot');
-  fallen.place(built, mine.debris);
+  fallen.place();
   assert.ok(drawn().distanceTo(first) < 0.05, 'placed again it is back where it lies');
   fallen.mend();
   assert.ok(piece.position.distanceTo(bolted) < 1e-4, 'mended: it sits on its robot again');
   bout.dispose();
+});
+
+test('a mask or a cape knocked off lies still where it fell while its robot takes every pose of its character, stays while the next round is made, and is back on after', async () => {
+  for (const [name, seed] of [['wrestler', 7], ['maskedCar', 3]]) {
+    const A = robotByName(name), foe = robotByName('flippi');
+    const builts = [buildRobot(A.data, () => {}), buildRobot(foe.data, () => {})];
+    const bout = await createBout({ physics, builts, styles: [A.style, foe.style], seed: roundSeed(seed, 1) });
+    while (bout.phase !== 'fight') bout.step();
+    for (let k = 0; k < 40; k++) bout.step();
+    const built = builts[0], mine = bout.bots[0], scene = new Group().add(built.group);
+    const look = built.parts.filter(p => /^(mask|cape)/.test(p.def.id)).map(p => p.n);
+    assert.equal(look.length, 2, `${name}: a mask and a cape`);
+    const pieces = look.map(n => pieceOf(built, built.parts.find(p => p.n === n)));
+    const bolted = pieces.map(piece => new Matrix4().compose(piece.position, piece.quaternion, piece.scale));
+    for (const n of look) assert.ok(mine.drop(n), `${name}: part ${n} comes off`);
+    const gadgets = createGadgets(built, []), character = createCharacter(built, 'showoff', { free: true }), fallen = createFallen();
+    const eye = new Vector3(0, 10, 10), at = new Vector3(), turn = new Quaternion(), ONE = new Vector3(1, 1, 1);
+    /** Where each piece (in the order of `look`) must be drawn: where its loose piece lies, as it sat on its robot (world matrices, from the physics now). */
+    const lies = () => look.map((n, k) => {
+      const t = mine.debris.find(d => d.n === n).body.translation(), r = mine.debris.find(d => d.n === n).body.rotation();
+      return new Matrix4().compose(at.set(t.x, t.y, t.z), turn.set(r.x, r.y, r.z, r.w), ONE).multiply(bolted[k]);
+    });
+    /** How far (the biggest number of a matrix) each drawn piece is from where it must be. */
+    const off = want => Math.max(...pieces.map((piece, k) => Math.max(...piece.matrixWorld.elements.map((e, i) => Math.abs(e - want[k].elements[i])))));
+    /** One drawn frame as the ring does it: the nodes placed, the gadgets, the characters, and the fallen parts after each. */
+    const frame = () => {
+      for (let k = 0; k < 2; k++) bout.step();
+      mine.sync(1);
+      fallen.note(built, mine.debris); fallen.place();
+      gadgets.update(1 / 30, null);
+      character.update(1 / 30, false, false, eye);
+      fallen.note(built, mine.debris); fallen.place();
+      scene.updateMatrixWorld(true);
+    };
+    for (const move of Object.keys(MOVES)) {
+      character.act(move, false);
+      let worst = 0;
+      for (let k = 0; k < 60; k++) { frame(); worst = Math.max(worst, off(lies())); }
+      assert.ok(worst < 1e-3, `${name}: in the move '${move}' the parts that lie on the canvas stay on it (${worst.toFixed(3)} off)`);
+    }
+    // the next round's world is being made: no bout to ask where they lie, and the robot's character still moves it
+    const kept = lies();
+    bout.dispose();
+    character.act('spin', false);
+    for (let k = 0; k < 40; k++) {
+      character.update(1 / 30, false, false, eye);
+      fallen.place();
+      scene.updateMatrixWorld(true);
+      assert.ok(off(kept) < 1e-3, `${name}: they stay where they lie while no bout is there (${off(kept).toFixed(3)} off)`);
+    }
+    // back in the corner only a robot the physics renewed gets its parts back; the next round, both
+    fallen.mend([builts[1]]);
+    scene.updateMatrixWorld(true);
+    assert.ok(off(kept) < 1e-3, `${name}: the other robot's mending leaves them lying`);
+    fallen.mend([built]);
+    pieces.forEach((piece, k) => {
+      piece.updateMatrix();
+      assert.ok(piece.matrixAutoUpdate && piece.matrix.elements.every((e, i) => Math.abs(e - bolted[k].elements[i]) < 1e-5), `${name}: mended, part ${look[k]} sits on its robot as built`);
+    });
+  }
 });
