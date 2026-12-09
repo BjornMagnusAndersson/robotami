@@ -2487,7 +2487,7 @@ try {
     ok(await page.locator('#drive [data-hold=boost]').isHidden() && await page.locator('#drive [data-hold=horn]').isHidden(), `${size}: a robot without a booster or a horn has no boost or horn button`);
     await hold(page, 'armDown', 500);
     ok(await page.locator('#hannesText').textContent() === T.hannesSays.servoTip, `${size}: after moving the arm Hannes says how to pick a servo`);
-    await page.click('#servos [data-servo="1"]');
+    await page.click(width < 1000 ? '#servos .servo:visible' : '#servos [data-servo="1"]');     // (a phone shows only the chosen servo, a chip: a tap goes on to the next)
     ok(await chosen() === '1', `${size}: a tap picks servo 2`);
     await hold(page, 'armDown', 500);
     await hold(page, 'armUp', 500);
