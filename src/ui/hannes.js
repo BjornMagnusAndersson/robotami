@@ -136,7 +136,7 @@ const clamp = (value, low, high) => Math.min(Math.max(value, low), high);
  * game: { state (its `help`), persist() }. calm(): true while motion should be calm (the game's one test, main.js) –
  * then he keeps still (no turning rings, no flying letters).
  * onSay(level): called for every message, so sounds can be played for it.
- * Returns { say, tip, did, hide, update, connect }.
+ * Returns { say, tip, talking, did, hide, update, connect }.
  * @param {{ game: Game, calm: () => boolean, onSay?: (level: string) => void }} options
  */
 export function createHannes({ game, calm, onSay = null }) {
@@ -195,6 +195,9 @@ export function createHannes({ game, calm, onSay = null }) {
     el.classList.remove(name); void el.getBoundingClientRect(); el.classList.add(name);
   }
 
+  /** True while a line is on the chip (a nudge doesn't cover it: src/core/help.js). */
+  const talking = () => chip.classList.contains('show');
+
   /** Put the chip up with a message now (whatever his manners; the callers decide). */
   function show(/** @type {Said} */ said) {
     const { level, key, icon: iconName, target = null, seconds, act, laugh = false } = said;
@@ -247,7 +250,7 @@ export function createHannes({ game, calm, onSay = null }) {
    * @param {SayOptions} [options]
    */
   function tip(level, textKey, options = {}) {
-    if (!allow.button('hannes') || !mayTip(help, session, textKey, performance.now() / 1000, busy())) return false;
+    if (!allow.button('hannes') || !mayTip(help, session, textKey, performance.now() / 1000, busy(), talking())) return false;
     show(last = { ...options, level, key: textKey });
     return true;
   }
@@ -391,7 +394,7 @@ export function createHannes({ game, calm, onSay = null }) {
   showRest();
 
   return /** @satisfies {Sealed} */ ({
-    say, tip, did, hide, update, wait,
+    say, tip, talking, did, hide, update, wait,
     /**
      * Tell Hannes about the game around him: busy() is true while he drives or a show plays (no unasked tips then);
      * explain() says what is on the screen now (when he wakes), or null.

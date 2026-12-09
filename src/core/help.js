@@ -11,7 +11,9 @@
      opened himself (the tray, the paint panel …); a "nudge" comes by
      itself after a while (press Prófa, a gift waits). Nudges keep a
      minute (GAP) from the last tip; an intro answers his own tap, so
-     it may come at once (the build tip must not wait a minute). A "once"
+     it may come at once (the build tip must not wait a minute). A nudge also
+     never covers a line that is still on the chip (his cheer for a find, a
+     fact): it waits its turn and the caller tries again. A "once"
      is an intro that comes the first time he does its thing and never
      again: one time of doing it himself (help.done) is enough to know it.
    - help.level: 'much' (no fading), 'normal', 'little' (Hannes starts
@@ -68,16 +70,19 @@ export function startSession(help) {
 }
 
 /**
- * May the unasked tip `key` come now (`time` in seconds; `busy` = he drives or a show plays)? When it may, the session
- * notes it as come. A key that isn't in TIPS is treated as a nudge.
+ * May the unasked tip `key` come now (`time` in seconds; `busy` = he drives or a show plays; `talking` = a line is
+ * still on Hannes's chip)? When it may, the session notes it as come. A key that isn't in TIPS is treated as a nudge;
+ * a nudge waits while a line is on the chip (it must not cover his cheer), an intro answers his own tap and may not.
  * @param {Help} help
  * @param {TipSession} session
  * @param {string} key
  * @param {number} time
  * @param {boolean} busy
+ * @param {boolean} [talking]
  */
-export function mayTip(help, session, key, time, busy) {
+export function mayTip(help, session, key, time, busy, talking = false) {
   if (help.rest || busy || session.shown.has(key)) return false;
+  if (talking && TIPS[key] !== 'intro' && TIPS[key] !== 'once') return false;
   if (help.level !== 'much' && (help.done[key] ?? 0) >= (TIPS[key] === 'once' ? 1 : KNOWN)) return false;
   if (TIPS[key] !== 'intro' && TIPS[key] !== 'once' && time - session.last < GAP) return false;
   session.shown.add(key);
