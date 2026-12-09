@@ -339,10 +339,19 @@ async function boot() {
     if (!skipped) { hannes.say('success', 'assembled', { icon: 'robot' }); playFanfare('built'); }
     placeMusic('shop');                                  // the workshop radio (after the fanfare)
     setTimeout(() => { if (here === places.shop) delivery.remind(); }, 3000);
-    setTimeout(() => {
-      if (here !== places.shop || modes.now || delivery.count) return;
-      if (!hannes.tip('tip', 'pressTest', { icon: 'wheel', target: pointAt($('test')) })) wish.arrived();
-    }, 7000);
+    setTimeout(nudgeTest, 7000);
+  }
+
+  /**
+   * Hannes's nudge to press Prófa (or, once he knows it, the wish of the day). A line still on his chip (a cheer for a
+   * find) is not covered: the nudge tries again every 3 s, up to 10 times, then gives way to the wish.
+   * @param {number} [tries]
+   */
+  function nudgeTest(tries = 0) {
+    if (here !== places.shop || modes.now || delivery.count) return;
+    if (hannes.tip('tip', 'pressTest', { icon: 'wheel', target: pointAt($('test')) })) return;
+    if (hannes.talking() && tries < 10) setTimeout(nudgeTest, 3000, tries + 1);
+    else wish.arrived();
   }
 
   let pace = paceFor(0);                                // how calmly the place is drawn right now (core/pace.js)

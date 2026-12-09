@@ -45,6 +45,15 @@ test('nudges keep a minute from the last tip; an intro (his own tap) may come at
   assert.equal(mayTip(help, session, 'pressTest', 12 + GAP, false), true, 'a minute later it may come');
 });
 
+test('a nudge never covers a line still on the chip (his cheer for a find); it waits its turn; an intro may come', () => {
+  const help = freshHelp(), session = startSession(help);
+  assert.equal(mayTip(help, session, 'pressTest', 7, false, true), false, 'the nudge waits while Hannes is talking');
+  assert.equal(mayTip(help, session, 'eggHintM', 7, false, true), false, 'so does a hint (a key not in TIPS is a nudge)');
+  assert.equal(session.last, -Infinity, 'a refused nudge is not counted as said');
+  assert.equal(mayTip(help, session, 'pressTest', 8, false, false), true, 'the line is gone: the nudge comes');
+  assert.equal(mayTip(help, session, 'buildTip', 9, false, true), true, 'an intro answers his own tap: it may come over a line');
+});
+
 test('no unasked tip while he drives or a show plays, or while Hannes rests', () => {
   const help = freshHelp(), session = startSession(help);
   assert.equal(mayTip(help, session, 'driveTip', 0, true), false, 'busy');
