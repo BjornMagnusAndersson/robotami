@@ -153,7 +153,7 @@ test('c8-gears is a lesson of chapter 8 before the hill, with its words, its gue
     assert.deepEqual(r.predict.choose, ['gFast', 'gNone', 'gStrong'], 'small cog, no cog, big cog');
     assert.equal(r.predict.answer, 'gStrong');
   }
-  assert.equal(atBand(L('c8-gears'), 1).steps[0].guess, true, 'band 1: the guess comes before anything shows');
+  assert.equal(atBand(L('c8-gears'), 1).steps.findIndex(s => s.guess), 1, 'band 1: the guess comes after a first drive up the hill with no gear');
   assert.equal(atBand(L('c8-gears'), 2).steps.findIndex(s => s.guess), 2, 'band 2: after the race, before the hill');
   assert.equal(lineOf('lessons.chapters.hjolin.card'), T.lessons.chapters.hjolin.card);
   assert.equal(T.lessons.chapters.hjolin.card, 'Nú velur þú gír á hvert hjól!');
@@ -161,9 +161,16 @@ test('c8-gears is a lesson of chapter 8 before the hill, with its words, its gue
   assert.ok(ICONS.gear, 'the card shows the gear icon');
 });
 
-test('c8-gears, band 1: the hill with five crates – no gear and Hratt get nowhere ("too heavy", back to pick again), the hint after two, and Sterkt pushes all five over', async () => {
+test('c8-gears, band 1: first he drives the plain car up and sees it stall, then guesses – no gear and Hratt get nowhere ("too heavy", back to pick again), the hint after two, and Sterkt pushes all five over', async () => {
   const s = setUp(L('c8-gears'), { band: 1, guess: 'gFast' });
+  assert.equal(s.lesson.step.say, 'tryHill', 'the lesson opens in the hall: the car and the five crates, nothing to guess yet');
+  assert.equal(s.lesson.guess, '', 'no guess before he has seen anything');
+  await play(s, [['drive', 0, 0, 1], ['drive', 1, 0, 14]]);
+  assert.ok(words(s).includes(line('stall')), 'it stalls: "too heavy! pick a gear"');
+  assert.ok(!words(s).includes(line('tooHeavy')), 'the first look is not a miss');
+  s.hall?.leave();
   assert.equal(s.lesson.step.say, 'pickHill');
+  assert.equal(s.lesson.guess, 'gFast', 'the guess is asked now, about what he saw');
   assert.deepEqual(s.lesson.choices, ['gFast', 'gNone', 'gStrong'], 'the three pictures, and none of them is marked');
   assert.deepEqual(gearsOf(s.bench.robot), {}, 'the gear car starts with no gear on its wheels');
   // no gear: the plain car cannot push five crates up
@@ -203,7 +210,7 @@ test('c8-gears, band 1: only Sterkt clears the five crates – the solve script 
 test('a child who looks at the hall for a while before he holds the arrow is not told "too heavy": time spent not driving never counts as a stuck try (c8-gears and c8-hill share the check)', async () => {
   for (const wait of [0, 4, 9]) {
     const s = setUp(L('c8-gears'), { band: 1 });
-    await play(s, [['gear', 2], ['gear', 2], ['hall']]);
+    await play(s, [['drive', 0, 0, 1], ['drive', 1, 0, 14], ['gear', 2], ['gear', 2], ['hall']]);
     s.hall.run(wait);
     s.hall.run(16, { up: 1 });
     assert.ok(s.done, `Sterkt after ${wait} s of looking`);

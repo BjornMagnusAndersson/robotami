@@ -169,10 +169,17 @@ const GEAR_RACE_STEPS = [
     done: { check: 'raced', want: 'mine' }, spoilt: { say: 'hold', point: '#reset', icon: 'reset' }, back: 'pickRace', missed: { same: 'raceTie', rival: 'raceSlow' }, after: 'raceWon',
   },
 ];
+/**
+ * A drive up the hill with the five crates and the gear car: the first look (no gear yet: it stalls) and each try after a pick.
+ * @param {string} say
+ * @param {Partial<LessonStep>} more
+ * @returns {LessonStep}
+ */
+const upFive = (say, more) => ({ say, place: 'hall', stage: { start: 'climb' }, toys: FIVE, allow: DRIVE, point: '[data-hold=up]', icon: 'up', done: { check: 'hilled', n: 5 }, ...more });
 /** The hill of Gírarnir (all bands): the five crates and the gear car; a try that gets nowhere sends him back to pick again, after two the strong gear is pointed out. @type {LessonStep[]} */
 const GEAR_HILL_STEPS = [
   { say: 'pickHill', guess: true, place: 'build', robot: 'example:gearCar', stays: true, allow: GEAR_HILL, point: 'part:2', icon: 'cogBig', done: { check: 'visited' }, hint: { say: 'hintStrong', point: 'part:2', icon: 'cogBig' } },
-  { say: 'push', place: 'hall', stage: { start: 'climb' }, toys: FIVE, allow: DRIVE, point: '[data-hold=up]', icon: 'up', done: { check: 'hilled', n: 5 }, back: 'pickHill', missed: 'tooHeavy' },
+  upFive('push', { back: 'pickHill', missed: 'tooHeavy' }),
 ];
 
 /** The tests' child in bands 2 and 3 of the speed lesson: the snail, then a drive across the line (and a rest for the stopwatch). */
@@ -283,11 +290,12 @@ export const HJOLIN = [
     solve: [['drive', 1, 0, 0.3], ['drive', 0, 0, 5], ['reset'], ['drive', 1, 0, 0.3], ['drive', 0, 0, 6], ['drive', 0, 1, 8], ['drive', 0, -1, 8]],
   },
   {
-    id: 'c8-gears', chapter: 'hjolin', tracks: ['E', 'P'], kind: 'experiment', band: 1, areas: ['count'], minutes: 8, idea: 'gears', icon: 'cogBig',
-    // band 1: the hill only, five crates and his gear car; the guess comes before anything shows (nothing is in the hall yet)
+    id: 'c8-gears', chapter: 'hjolin', tracks: ['E', 'P'], kind: 'experiment', band: 1, areas: ['count'], minutes: 9, idea: 'gears', icon: 'cogBig',
+    // band 1: the hill only, five crates and the gear car. He drives it up with no gear first and sees it stall ("too heavy!
+    // let's pick a gear") – the guess is asked about what he just saw, then he picks and tries
     stage: { robot: 'example:gearCar' },
     predict: { choose: ['gFast', 'gNone', 'gStrong'], answer: 'gStrong', result: 'answer' },
-    steps: GEAR_HILL_STEPS,
+    steps: [upFive('tryHill', { after: 'stall' }), ...GEAR_HILL_STEPS],
     why: { anim: 'cogs' },
     // band 2 and up (bands 3 to 5 run this too: a number question – "how many seconds slower?", "three times as hard" – would be
     // a second guess, and a lesson has one): the race first (Hratt wins it), then the hill – the guess is asked when the hill
@@ -296,7 +304,7 @@ export const HJOLIN = [
       stage: { robot: 'example:racer' }, steps: [...GEAR_RACE_STEPS, ...GEAR_HILL_STEPS],
       solve: [['gear', 2], ['hall'], ['drive', 1, 0, 6], ['gear', 2], ['gear', 2], ['hall'], ['drive', 0, 0, 1], ['drive', 1, 0, 14]],
     } },
-    solve: [['gear', 2], ['gear', 2], ['hall'], ['drive', 0, 0, 1], ['drive', 1, 0, 14]],
+    solve: [['drive', 0, 0, 1], ['drive', 1, 0, 14], ['gear', 2], ['gear', 2], ['hall'], ['drive', 0, 0, 1], ['drive', 1, 0, 14]],
   },
   {
     id: 'c8-hill', chapter: 'hjolin', tracks: ['E'], kind: 'build', band: 1, areas: ['count'], minutes: 9, idea: 'design', icon: 'hill',

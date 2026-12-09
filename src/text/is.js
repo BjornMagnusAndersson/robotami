@@ -1885,6 +1885,8 @@ export const T = {
       ask: 'Hvaða gír ýtir 5 kössum upp?',           // CHECK  "which gear pushes 5 crates up?"
       choices: { gFast: 'Hratt', gNone: 'Enginn gír', gStrong: 'Sterkt' }, // CHECK  "Hratt" (the small cog) · "no gear" · "Sterkt" (the big cog)
       steps: {
+        tryHill: 'Haltu inni – keyrðu upp brekkuna!', // CHECK  "hold it down – drive up the hill!" (band 1: the gear car with no gear, the first look)
+        stall: 'Of þungt! Veljum gír.',               // CHECK  "too heavy! let's pick a gear." (it stalled; the guess card comes next)
         pickRace: 'Veldu gír á hjólin – svo Prófa!',  // CHECK  "pick a gear for the wheels – then Prófa!" (a tap on a wheel: the gear button; the race)
         race: 'Haltu inni – keyrðu í mark!',          // CHECK  "hold it down – drive to the finish!"
         hold: 'Haltu inni alla leið! Aftur.',         // CHECK  "hold it down all the way! again."

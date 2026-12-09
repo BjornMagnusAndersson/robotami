@@ -2867,7 +2867,8 @@ try {
   }
 
   // 23i. Gírval (chapter 8's prize, src/parts/gear.js): the round menu on a wheel has a gear button only once the hill is won –
-  //      before, only a lesson step lends it: c8-gears asks its guess first (the hill, band 1), then opens the workshop with the
+  //      before, only a lesson step lends it: c8-gears (band 1) has him drive the plain car up the hill first – it stalls –
+  //      then asks its guess, then opens the workshop with the
   //      menu on the wheels offering that one button; Hratt's tap shows a cog on the hub. With the hill won, free play has it: each
   //      tap gives all the wheels of the kind the next gear (saved at once), one more none again; undo takes a tap back
   {
@@ -2897,9 +2898,11 @@ try {
     await page.click('#courseOpen');
     await page.click('#course [data-lesson="c8-gears"]');
     await page.click('#lessonGo');
-    await page.locator('#lessonGuess:not([hidden])').waitFor({ timeout: 30000 }).catch(() => {});
+    await settled(page, 'hall');
+    ok(await page.locator('#lessonGuess').isHidden(), 'Gírar opens in the hall with the car and the crates – no guess before he has seen anything');
+    await holdUntil(page, 'up', '#lessonGuess:not([hidden])');
     ok(await page.locator('#lessonGuess [data-choice]').count() === 3 && await page.locator('#lessonGuess .l-pic').count() === 3,
-      `Gírar: the guess card comes first with three pictures – a small cog, no cog, a big cog ("${gearT.ask}")`);
+      `Gírar: the plain car stalls on the hill, then the guess card with three pictures – a small cog, no cog, a big cog ("${gearT.ask}")`);
     await page.click('#lessonGuess [data-choice="gFast"]');
     await page.waitForFunction(() => document.body.dataset.mode === 'build', null, { timeout: 30000 }).catch(() => {});
     ok(await menuOn(2) && await page.locator('#buildMenu [data-do="gear"]').isVisible() && await page.locator('#buildMenu [data-do="turn"]').isHidden()
