@@ -32,6 +32,14 @@
      and a fight with no entrance ("Aftur!") starts with a corner
      break too ("Lota 1!"). Only a picture: the bout is the same with
      or without it (tools/test/swig.test.mjs).
+     A robot that plays to the crowd (it tipped the other over or
+     knocked something off it) gets a moment (src/scenes/closeup.js):
+     the camera cuts in close on it from the fans' side, inside the
+     ropes, its bubble says "Sjáið mig!", the crowd roars and raises
+     its signs, and after about a second and a half the camera goes
+     back – at once if the round is decided or a robot nears the edge;
+     once per robot per round, never over the swig, the replay or the
+     corner break. Only a picture, like the swig.
      The bout: 3, 2, 1 with a beep each, the ring's bell (ding-ding-
      ding) and "Af stað!" – they drive at each other. Crashes throw big
      sparks with a clang, pushing grinds out small ones; a robot going
@@ -125,6 +133,7 @@ import { createGadgets } from '../gfx/gadgets.js';
 import { createCharacter } from '../gfx/character.js';
 import { createRobotLights } from '../gfx/eyeglow.js';
 import { createSwig } from './swig.js';
+import { createCloseup, closeupSide, endangered, CLOSEUP } from './closeup.js';
 import { PERSONALITIES, characterOf } from '../parts/personality.js';
 import { BOUT } from '../arena/bout.js';
 import { createFight as createRounds, fightOver, ROUNDS } from '../arena/fight-rounds.js';
@@ -214,6 +223,7 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
   const mine = fighter(robotData);
   // his robot's own lights (they glow gold with its swig of oil) and the swig
   const glow = createRobotLights(mine.built), swig = createSwig({ ring, robot: mine, lights: glow, calm });
+  const closeup = createCloseup();                    // a robot playing to the crowd gets a close-up (once a round each)
   let belt = null, worn = null;                       // the belt his robot wears in the ring (its best), and its drawing
   /** His robot wears its best belt (the save's): put on, or changed, when it isn't the one it has on. */
   function dress() {
@@ -264,7 +274,7 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
   // moment playing now while the bout waits (null none: see moment()), and where the camera was before it
   // where the camera was and looked before his robot's swig (back null: no swig on now), and where it looks from and at
   // during it (and his robot's front)
-  const show = { t: -1, done: new Set(), slow: 0, moment: null, eye: null, back: null, backAt: new Vector3(), from: new Vector3(), at: new Vector3(), front: new Vector3() };
+  const show = { t: -1, done: new Set(), slow: 0, moment: null, eye: null, back: null, backAt: new Vector3(), from: new Vector3(), at: new Vector3(), front: new Vector3(), far: 0, tall: 0 };
   const loop = createLoop({ step, hz: 60 });
 
   /** Show only the opponent in the ring now. */
@@ -302,6 +312,7 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
     loop.reset();
     Object.assign(state, { decided: -1, edges: [0, 0], counted: 0, hanging: [false, false], craned: [false, false], called: -Infinity });
     quiet();
+    closeup.reset();
     ring.stage.crane(null);
     ui.result(null);
     ui.judges(null);
@@ -498,12 +509,43 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
       if (part) f.gadgets.glance(pieceOf(foe.built, part).getWorldPosition(plug));
     }
     if (e.move === 'honk') honk(i);
-    if (e.what === 'crowd') ring.fx.cheer(1, true);                            // (it plays to the fans: they jump and raise their signs)
+    if (e.what === 'crowd') playToCrowd(i);
     if (e.what === 'angry' || e.what === 'fired') {                             // (steam out of its ears – and the crowd feels it)
       const p = f.built.bodies[0].node.position;
       ring.fx.steam({ x: p.x, y: p.y + 2, z: p.z });
       play(e.what === 'fired' ? 'swell' : 'sizzle', 0.7);
     }
+  }
+
+  /**
+   * Robot i plays to the crowd (it tipped the other over or knocked something off it): the fans jump and raise their signs
+   * – and when nothing else holds the camera and nothing near the edge needs watching, the camera cuts in close on it from
+   * the fans' side for a moment (src/scenes/closeup.js; frame() holds it there and cuts back).
+   */
+  function playToCrowd(i) {
+    ring.fx.cheer(1, true);
+    const free = !show.moment && show.t < 0 && !state.rest && !swig.playing && bout.clinch <= 0 && !endangered(bout.sights, bout.result);
+    if (!closeup.start(i, free)) return;
+    play('cheer', 0.8);
+    if (!show.back) {
+      show.back = camera.position.clone();
+      show.backAt.copy(orbit.controls.target);
+    }
+    const p = pair()[i].built.bodies[0].node.position, o = pair()[1 - i].built.bodies[0].node.position, tall = topOf(i).y - TOP;
+    const { angle, want } = closeupSide(p.x, p.z, tall, o.x, o.z);
+    show.front.set(Math.sin(angle), 0, Math.cos(angle));
+    show.far = want;
+    show.tall = tall;
+    ui.closeup(true);
+    aimCloseup();
+    orbit.controls.target.copy(show.at);
+  }
+
+  /** The close-up's camera now (into show.from and show.at): in front of the robot on the fans' side, level with its middle, looking a little towards the other robot, pushing in as it holds. */
+  function aimCloseup() {
+    const p = pair()[closeup.who].built.bodies[0].node.position, o = pair()[1 - closeup.who].built.bodies[0].node.position;
+    show.at.set(p.x + (o.x - p.x) * CLOSEUP.look, TOP + show.tall * CLOSEUP.high, p.z + (o.z - p.z) * CLOSEUP.look);
+    inside(show.from.copy(show.at).addScaledVector(show.front, show.far * (1 - CLOSEUP.push * Math.min(1, closeup.t / CLOSEUP.hold))), AGAIN.wall);
   }
 
   /** Robot i honks: its horns jump, and the sound. */
@@ -781,6 +823,7 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
   /** Everything a moment changed goes back (a new round, leaving the ring): no swig, replay, photo, podium or corner break, the camera back. */
   function quiet() {
     swig.stop();
+    closeup.stop();
     show.moment = null;
     state.rest = null;
     ui.rest(false);
@@ -1104,15 +1147,18 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
       if (edgeOf(mid.x, mid.z) > -4) look.set(mid.x * FOLLOW, TOP + 1.5, mid.z * FOLLOW);
     }
     swig.update(dt);
-    if (swig.playing) {
+    if (closeup.update(dt, !endangered(bout?.sights ?? [], bout?.result))) aimCloseup();
+    if (swig.playing || closeup.playing) {
       orbit.place(show.from);
+      if (closeup.playing) orbit.controls.target.copy(show.at);   // (it follows the robot as it swaggers: no lag)
       look.copy(show.at);
-    } else if (show.back) {                            // (the swig is over: the camera goes back)
+    } else if (show.back) {                            // (the swig or the close-up is over: the camera goes back)
       orbit.place(show.back);
       orbit.controls.target.copy(show.backAt);
       look.copy(show.backAt);
       show.back = null;
       ui.swig(false);
+      ui.closeup(false);
     }
     for (const f of [a, b]) f.gadgets.update(dt, null);
     if (show.moment?.kind === 'replay') return;       // (the replay draws the robots as they were: no faces, stars or bubbles now)
