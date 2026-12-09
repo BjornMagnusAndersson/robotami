@@ -47,7 +47,8 @@
   waits (after --wait) for a robot to begin a move by itself (an idle move, an answer, a bow) and takes the picture that
   many ms into it (--mood=showoff --start --wait=0 --move=600: mid-swagger); --swig=ms (with --ring) waits for his robot's
   swig of oil (at the end of the entrance) and takes the picture that many ms into it (--ring --wait=0 --swig=1400);
-  --swig=ms:n the n-th swig (2: in the first corner break);
+  --swig=ms:n the n-th swig (2: in the first corner break); --crowd=ms (with --ring) waits for the close-up on a robot playing to the
+  crowd (src/scenes/closeup.js) and takes the picture that many ms into it;
   --robots=N fills the garage with N robots first (new robots on every base and copies of the starter robot, each in
    its own colours and with a name); --garage presses "Byrja" and opens the garage ("Bílskúr"), and waits until every
    card has its picture.
@@ -201,6 +202,10 @@ try {
     for (let i = 1; i < Number(n); i++) await swigging(true).then(() => swigging(false));
     await swigging(true).catch(() => console.log('no swig began'));
     await page.waitForTimeout(Number(ms));
+  }
+  if (arg('crowd')) {                                    // the ring: that many ms into the first close-up on a robot playing to the crowd
+    await page.waitForFunction(() => document.getElementById('fight')?.dataset.closeup === '1', null, { timeout: 170000, polling: 16 }).catch(() => console.log('no close-up began'));
+    await page.waitForTimeout(Number(arg('crowd')));
   }
   if (arg('move')) {                                     // a robot moving by itself (its character): that many ms into the move
     await page.waitForFunction(() => document.body.dataset.move, null, { timeout: 30000, polling: 16 }).catch(() => console.log('no move began'));

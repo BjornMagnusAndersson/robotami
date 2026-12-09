@@ -44,7 +44,7 @@
    data-winner (0 his, 1 the other), data-rounds (the round lights:
    one character each, 0 his, 1 the other's, - not yet), data-rest (1
    in the corner break), data-swig (1 while his robot drinks its swig of
-   oil), data-bells (the ring's bell rang so many times),
+   oil), data-closeup (1 while the camera is close on a robot playing to the crowd), data-bells (the ring's bell rang so many times),
    data-confetti (the confetti cannons fired so many times),
    data-replay (1 while the best moment plays again), data-moment
    (what it shows: 'out', 'ko', 'points' – how his robot won the
@@ -64,7 +64,7 @@ const JUDGED = ['right', 'lean', 'unplug'];
  * Build the ring's screen (hidden until the ring shows). onAgain() is called by "Aftur!", onBack() by the way back,
  * onPick(id) by an opponent's picture, onSkip() by a tap anywhere during the replay, the photo or the corner break. Returns { show(on),
  * plates(mine, foe, wins), title(side, card), big(text, kind), bubble(i, key), place(i, x, y), phase(name, winner),
- * rounds(winners, now), rest(on), restTime(share), swig(on), bell(), confetti(), level(n), judges(paddles, line), result(won, how), foes(list, current),
+ * rounds(winners, now), rest(on), restTime(share), swig(on), closeup(on), bell(), confetti(), level(n), judges(paddles, line), result(won, how), foes(list, current),
  * again(on), replay(on), photo(belt), flash(), remove() }.
  * @param {{ onAgain: () => void, onBack: () => void, onPick: (id: string) => void, onSkip: () => void }} handlers
  */
@@ -245,6 +245,8 @@ export function createFightUI({ onAgain, onBack, onPick, onSkip }) {
     },
     /** His robot drinks its swig of oil (on) or has done (for the tests). */
     swig(on) { root.dataset.swig = on ? '1' : ''; },
+    /** The camera is close on a robot playing to the crowd (on) or has gone back (for the tests). */
+    closeup(on) { root.dataset.closeup = on ? '1' : ''; },
     /** How much of the corner break has gone (0 … 1): the ring of light. */
     restTime(share) { rest.style.setProperty('--p', share.toFixed(3)); },
     /** Show "Aftur!" and the opponents (on) or hide them. */
