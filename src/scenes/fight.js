@@ -670,7 +670,7 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
     }
     if (since === SHOW.back && !bout.craned[1 - r.winner]) {
       const [x, y, z] = bout.back(1 - r.winner);
-      mend();
+      mend([pair()[1 - r.winner]]);
       ring.fx.beam({ x, y, z });
       play('pop');
     }
@@ -1045,14 +1045,22 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
     ring.fx.cheer(0.7);
   }
 
-  /** The parts knocked off both robots are drawn where they lie (after their robots' nodes are placed: sync, the replay, the hop). */
+  /**
+   * The parts knocked off both robots are drawn where they lie. Call it after their robots' nodes are placed (sync, the
+   * replay, the hop) and again at the end of the frame, after their characters have moved them (a taunt, a squash).
+   */
   function knockedOff() {
-    pair().forEach((f, i) => fallen.place(f.built, bout?.bots[i].debris ?? []));
+    pair().forEach((f, i) => fallen.note(f.built, bout?.bots[i].debris ?? []));
+    fallen.place();
   }
 
-  /** Both robots whole again as drawn (a new round, or back in the corner): fallen parts back on, plugs in, tyres full. */
-  function mend() {
-    fallen.mend();
+  /**
+   * Both robots whole again as drawn (a new round, or back in the corner): fallen parts back on, plugs in, tyres full.
+   * The fallen parts come back on only for the robots in `renewed` (back in the corner a robot the physics has not
+   * renewed still lacks them: they lie where they are till the next round).
+   */
+  function mend(renewed = pair()) {
+    fallen.mend(renewed.map(f => f.built));
     shed.forEach(keys => keys.clear());
     for (const f of pair()) {
       for (let k = 0; k < f.wires.plugs; k++) f.wires.plug(k, true);
@@ -1163,6 +1171,7 @@ export async function createFight({ ring, physics, robotData, hannes, orbit, cam
     for (const f of [a, b]) f.gadgets.update(dt, null);
     if (show.moment?.kind === 'replay') return;       // (the replay draws the robots as they were: no faces, stars or bubbles now)
     for (const f of [a, b]) f.character.update(dt, false, calm(), camera.position);
+    knockedOff();                                      // (its characters have moved the robots: the parts that lie on the canvas stay there)
     if (show.moment) return;
     dazed();
     orbit.follow(look);
